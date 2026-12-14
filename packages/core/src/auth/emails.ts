@@ -1,0 +1,69 @@
+import type { MailMessage } from '../mailer.js';
+
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
+
+function build(
+  to: string,
+  subject: string,
+  lines: string[],
+  link?: { url: string; label: string },
+) {
+  const text = [
+    ...lines,
+    ...(link ? ['', `${link.label}: ${link.url}`] : []),
+    '',
+    '— kotobaCMS',
+  ].join('\n');
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1d1b18">${lines
+    .map((l) => `<p>${esc(l)}</p>`)
+    .join('')}${
+    link
+      ? `<p><a href="${esc(link.url)}" style="display:inline-block;padding:.6rem 1rem;background:#c2410c;color:#fff;border-radius:.4rem;text-decoration:none">${esc(link.label)}</a></p><p style="color:#6b6560;font-size:.9em">${esc(link.url)}</p>`
+      : ''
+  }<p style="color:#6b6560">— kotobaCMS</p></body></html>`;
+  return { to, subject, text, html } satisfies MailMessage;
+}
+
+export const emails = {
+  verifyEmail: (to: string, username: string, url: string) =>
+    build(
+      to,
+      'Confirm your email address',
+      [
+        `Hi ${username},`,
+        'Please confirm your email address to start building sites with kotobaCMS. The link is valid for 48 hours.',
+      ],
+      { url, label: 'Confirm email address' },
+    ),
+
+  passwordReset: (to: string, username: string, url: string) =>
+    build(
+      to,
+      'Reset your password',
+      [
+        `Hi ${username},`,
+        'Someone asked to reset the password of your kotobaCMS account. The link is valid for 30 minutes and works once.',
+        'If this was not you, ignore this email: your password stays unchanged.',
+      ],
+      { url, label: 'Choose a new password' },
+    ),
+
+  securityNotice: (to: string, username: string, event: string) =>
+    build(to, `Security notice: ${event}`, [
+      `Hi ${username},`,
+      `This is a notice that the following change was made to your kotobaCMS account: ${event}.`,
+      'If this was not you, reset your password immediately and contact support.',
+    ]),
+
+  newLogin: (to: string, username: string, details: { ip: string; userAgent: string; at: Date }) =>
+    build(to, 'New login to your account', [
+      `Hi ${username},`,
+      `Your kotobaCMS account was just used to log in from a new browser or device.`,
+      `Time: ${details.at.toISOString()} · IP address: ${details.ip} · Browser: ${details.userAgent}`,
+      'If this was not you, reset your password and review your active sessions in the account settings.',
+    ]),
+};

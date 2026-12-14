@@ -3,8 +3,9 @@
 A multi-tenant website builder you operate by prompting an AI: the site preview on the left, the
 prompt panel on the right. See [REQUIREMENT.md](REQUIREMENT.md) for the full specification.
 
-**Status:** milestone M0 (skeleton): containers, database, superadmin bootstrap, landing page stub,
-editor shell.
+**Status:** milestone M1 (accounts): registration with email verification, login with progressive
+lockout, password reset, optional 2FA (authenticator app, passkeys, recovery codes), session
+management. Sites, the AI editor and publishing follow in M2 onwards.
 
 ## Layout
 
@@ -39,7 +40,11 @@ docker compose logs app | grep -A1 'Superadmin setup link'
 Open the setup link to set the superadmin password. It is single-use and valid for 24 hours; while
 no password is set, every restart of `app` prints a fresh link and revokes the old one.
 
-Local mail capture: `docker compose --profile dev up -d mailpit` (UI on http://127.0.0.1:8026).
+Local mail capture: set `SMTP_HOST=mailpit` and `SMTP_PORT=1025` in `.env`, then
+`docker compose --profile dev up -d` (Mailpit UI on http://127.0.0.1:8026). Without `SMTP_HOST`,
+emails (including verification and reset links) are written to the `app` log instead.
+
+Passkeys are bound to `app.<BASE_DOMAIN>`, so they only work on that exact host over HTTPS.
 
 ## Develop
 

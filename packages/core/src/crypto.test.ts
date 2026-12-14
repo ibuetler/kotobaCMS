@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateToken, hashToken, safeEqual } from './crypto.js';
-import { checkNewPassword, hashPassword, verifyPassword } from './passwords.js';
+import { hashPassword, verifyPassword } from './passwords.js';
 
 describe('tokens', () => {
   it('generates unique url-safe tokens and stable hashes', () => {
@@ -22,11 +22,5 @@ describe('passwords', () => {
     expect(await verifyPassword(h, 'correct horse battery')).toBe(true);
     expect(await verifyPassword(h, 'wrong')).toBe(false);
     expect(await verifyPassword('garbage', 'x')).toBe(false);
-  });
-
-  it('checks new passwords', () => {
-    expect(checkNewPassword('short', 'short')).toBe('tooShort');
-    expect(checkNewPassword('long enough pw', 'different pw!')).toBe('mismatch');
-    expect(checkNewPassword('long enough pw', 'long enough pw')).toBeNull();
   });
 });

@@ -6,3 +6,5 @@ export * from './db/migrate.js';
 export * as schema from './db/schema.js';
 export * from './audit.js';
 export * from './bootstrap.js';
+export * from './mailer.js';
+export * from './auth/index.js';

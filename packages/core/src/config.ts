@@ -31,6 +31,10 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   SESSION_SECRET: secret,
   PREVIEW_TOKEN_SECRET: secret,
+  /** 32-byte key (64 hex chars) for encrypting secrets at rest, e.g. TOTP seeds. */
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hex characters (openssl rand -hex 32)'),
 
   SUPERADMIN_USERNAME: optionalString,
   SUPERADMIN_EMAIL: optionalString.pipe(z.string().email().optional()),

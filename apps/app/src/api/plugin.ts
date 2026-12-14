@@ -1,0 +1,99 @@
+import type { FastifyPluginAsync, RouteShorthandOptions } from 'fastify';
+import {
+  generateToken,
+  resolveSession,
+  safeEqual,
+  twoFactorStatus,
+  type AuthContext,
+  type SessionUser,
+} from '@kotoba/core';
+import {
+  ApiError,
+  CSRF_COOKIE,
+  SESSION_COOKIE,
+  clearSessionCookie,
+  setCsrfCookie,
+} from './http.js';
+import { authRoutes } from './auth.js';
+import { accountRoutes } from './account.js';
+
+interface Opts {
+  ctx: AuthContext;
+  constraints: NonNullable<RouteShorthandOptions['constraints']>;
+}
+
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export async function userSummary(ctx: AuthContext, user: SessionUser) {
+  const twoFactor = await twoFactorStatus(ctx.db, user.id);
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    emailVerified: !!user.emailVerifiedAt,
+    isSuperadmin: user.isSuperadmin,
+    twoFactor,
+    // Superadmins must protect their account with a second factor (AUTH-10).
+    mustEnroll2fa: user.isSuperadmin && !twoFactor.enabled,
+  };
+}
+
+/** JSON API on app.BASE_DOMAIN under /api. */
+export const apiPlugin: FastifyPluginAsync<Opts> = async (app, { ctx, constraints }) => {
+  // Every route in this plugin is bound to the app host.
+  app.addHook('onRoute', (route) => {
+    route.constraints = { ...route.constraints, ...constraints };
+  });
+
+  app.decorateRequest('auth', null);
+
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+
+    // CSRF defence (REQUIREMENT.md §3.5): exact Origin plus double-submit token.
+    if (UNSAFE.has(req.method)) {
+      const origin = req.headers.origin;
+      const header = req.headers['x-csrf-token'];
+      const cookie = req.cookies[CSRF_COOKIE];
+      if (origin !== ctx.config.appOrigin) throw new ApiError(403, 'bad_origin');
+      if (typeof header !== 'string' || !cookie || !safeEqual(header, cookie)) {
+        throw new ApiError(403, 'bad_csrf_token');
+      }
+    }
+
+    const token = req.cookies[SESSION_COOKIE];
+    if (token) {
+      req.auth = await resolveSession(ctx, token);
+      if (!req.auth) clearSessionCookie(reply);
+    }
+  });
+
+  app.setErrorHandler(async (err, req, reply) => {
+    if (err instanceof ApiError) {
+      return reply.code(err.statusCode).send({ error: err.code, ...err.extra });
+    }
+    const e = err as Error & { statusCode?: number };
+    if (e.statusCode === 429) return reply.code(429).send({ error: 'rate_limited' });
+    if (e.statusCode && e.statusCode < 500)
+      return reply.code(e.statusCode).send({ error: 'bad_request' });
+    req.log.error({ err }, 'api request failed');
+    return reply.code(500).send({ error: 'internal_error' });
+  });
+
+  /** Session bootstrap for the SPA: current user (if any) and the CSRF cookie. */
+  app.get('/api/auth/session', async (req, reply) => {
+    if (!req.cookies[CSRF_COOKIE]) setCsrfCookie(reply, generateToken());
+    if (!req.auth) return { user: null, pendingMfa: false };
+    if (req.auth.session.stage === 'mfa_pending') return { user: null, pendingMfa: true };
+    return { user: await userSummary(ctx, req.auth.user), pendingMfa: false };
+  });
+
+  app.get('/api/health', async () => ({ status: 'ok', milestone: 'M1' }));
+
+  await app.register(authRoutes, { ctx });
+  await app.register(accountRoutes, { ctx });
+
+  app.all('/api/*', async () => {
+    throw new ApiError(404, 'not_found');
+  });
+};

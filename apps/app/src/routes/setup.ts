@@ -1,11 +1,12 @@
 import type { FastifyPluginAsync, FastifyReply, RouteShorthandOptions } from 'fastify';
 import {
-  checkNewPassword,
+  checkPasswordPolicy,
   checkSuperadminSetupToken,
   completeSuperadminSetup,
   PASSWORD_MIN_LENGTH,
   type Config,
   type Database,
+  type PasswordProblem,
 } from '@kotoba/core';
 import { html, page, tx, type Html } from '../html.js';
 
@@ -16,6 +17,21 @@ interface Opts {
 }
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
+export function passwordProblemMessage(problem: PasswordProblem): string {
+  switch (problem) {
+    case 'mismatch':
+      return tx('error.passwordMismatch');
+    case 'common':
+      return tx('error.passwordCommon');
+    case 'personal':
+      return tx('error.passwordPersonal');
+    case 'tooLong':
+      return tx('error.passwordTooLong');
+    default:
+      return tx('error.passwordTooShort', { min: PASSWORD_MIN_LENGTH });
+  }
+}
 
 function render(reply: FastifyReply, status: number, body: Html) {
   return (
@@ -93,13 +109,9 @@ export const setupRoutes: FastifyPluginAsync<Opts> = async (app, opts) => {
 
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const confirm = typeof req.body?.confirm === 'string' ? req.body.confirm : '';
-      const problem = checkNewPassword(password, confirm);
+      const problem = checkPasswordPolicy(password, { username: valid.username, confirm });
       if (problem) {
-        const message =
-          problem === 'mismatch'
-            ? tx('error.passwordMismatch')
-            : tx('error.passwordTooShort', { min: PASSWORD_MIN_LENGTH });
-        return render(reply, 422, form(valid.username, message));
+        return render(reply, 422, form(valid.username, passwordProblemMessage(problem)));
       }
 
       const ok = await completeSuperadminSetup(db, token, password, { ip: req.ip });

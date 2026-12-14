@@ -6,6 +6,7 @@ const valid = {
   DATABASE_URL: 'postgres://kotoba:pw@postgres:5432/kotoba',
   SESSION_SECRET: 'x'.repeat(32),
   PREVIEW_TOKEN_SECRET: 'y'.repeat(32),
+  DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
 };
 
 describe('loadConfig', () => {

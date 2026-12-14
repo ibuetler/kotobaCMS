@@ -8,11 +8,13 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/formbody": "^9.0.2",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@kotoba/core": "workspace:*",
     "@kotoba/shared": "workspace:*",
-    "fastify": "^5.12.9"
+    "fastify": "^5.12.9",
+    "zod": "^4.6.7"
   }
 }

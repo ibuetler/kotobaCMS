@@ -1,48 +1,113 @@
-import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useSearchParams,
+} from 'react-router';
+import { t } from '@kotoba/shared';
+import { safeNext } from './nav';
+import { SessionProvider, useSession } from './session';
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/TokenPages';
+import { Account } from './pages/Account';
+import { Dashboard } from './pages/Dashboard';
+import { EditorShell } from './pages/EditorShell';
 
-type Health = { status: string; milestone: string } | null;
+/** Requires a full session; superadmins without 2FA are sent to enroll first. */
+function RequireUser({ children }: { children: ReactNode }) {
+  const { loading, user } = useSession();
+  const location = useLocation();
+  if (loading) return <p className="page">{t('common.loading')}</p>;
+  if (!user) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?next=${next}`} replace />;
+  }
+  if (user.mustEnroll2fa && location.pathname !== '/account')
+    return <Navigate to="/account" replace />;
+  return <>{children}</>;
+}
 
-/**
- * Editor shell (REQUIREMENT.md §4.4): preview on the left, AI chat on the right.
- * M0 is a placeholder; login arrives in M1, the working editor in M2/M3.
- */
-export function App() {
-  const [health, setHealth] = useState<Health>(null);
-  const [error, setError] = useState(false);
+/** Login/registration pages are skipped when already logged in. */
+function GuestOnly({ children }: { children: ReactNode }) {
+  const { loading, user } = useSession();
+  const [params] = useSearchParams();
+  if (loading) return <p className="page">{t('common.loading')}</p>;
+  if (!user) return <>{children}</>;
+  return <Navigate to={user.mustEnroll2fa ? '/account' : safeNext(params.get('next'))} replace />;
+}
 
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => (r.ok ? (r.json() as Promise<Health>) : Promise.reject(new Error())))
-      .then(setHealth)
-      .catch(() => setError(true));
-  }, []);
-
+function Shell() {
+  const { user, logout } = useSession();
   return (
     <div className="shell">
       <header className="bar">
-        <span className="brand">
+        <Link className="brand" to="/">
           kotoba<span>CMS</span>
-        </span>
-        <span className="status" role="status">
-          {error ? 'API unreachable' : health ? `API ${health.status} · ${health.milestone}` : '…'}
-        </span>
+        </Link>
+        <nav className="nav">
+          <NavLink to="/">{t('nav.sites')}</NavLink>
+          <NavLink to="/account">{t('nav.account')}</NavLink>
+          <span className="muted">{user?.username}</span>
+          <button
+            type="button"
+            className="btn link"
+            // Full reload on logout: no account data survives in memory.
+            onClick={() => void logout().finally(() => window.location.assign('/login'))}
+          >
+            {t('nav.logout')}
+          </button>
+        </nav>
       </header>
-      <main className="split">
-        <section className="preview" aria-label="Site preview">
-          <p>Your site preview will appear here.</p>
-        </section>
-        <aside className="chat" aria-label="AI chat">
-          <div className="messages">
-            <p className="hint">The AI prompt panel arrives in milestone M3.</p>
-          </div>
-          <form className="prompt" onSubmit={(e) => e.preventDefault()}>
-            <textarea placeholder="Describe a change to your site…" disabled rows={3} />
-            <button type="submit" disabled>
-              Send
-            </button>
-          </form>
-        </aside>
-      </main>
+      <Outlet />
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <SessionProvider>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              <GuestOnly>
+                <Login />
+              </GuestOnly>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <GuestOnly>
+                <Register />
+              </GuestOnly>
+            }
+          />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route
+            element={
+              <RequireUser>
+                <Shell />
+              </RequireUser>
+            }
+          >
+            <Route index element={<Dashboard />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/sites/:siteId" element={<EditorShell />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </SessionProvider>
+    </BrowserRouter>
   );
 }

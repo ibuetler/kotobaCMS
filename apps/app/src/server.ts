@@ -1,8 +1,16 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import type { Config, Database } from '@kotoba/core';
+import {
+  createAuthContext,
+  createMailer,
+  type Config,
+  type Database,
+  type Mailer,
+} from '@kotoba/core';
+import { apiPlugin } from './api/plugin.js';
 import { healthRoutes } from './routes/health.js';
 import { landingRoutes } from './routes/landing.js';
 import { setupRoutes } from './routes/setup.js';
@@ -14,6 +22,8 @@ export interface ServerDeps {
   config: Config;
   database: Database;
   editorDist: string;
+  mailer?: Mailer;
+  now?: () => Date;
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -59,6 +69,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     if (request.method !== 'GET' || reply.statusCode >= 400) set('Cache-Control', 'no-store');
   });
 
+  await app.register(cookie);
   await app.register(formbody);
   await app.register(rateLimit, { global: false });
   await app.register(fastifyStatic, { root: deps.editorDist, serve: false, cacheControl: false });
@@ -78,6 +89,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   }
 
   await app.register(landingRoutes, { config, constraints: landing });
+  const authCtx = createAuthContext({
+    db: deps.database.db,
+    config,
+    mailer: deps.mailer ?? createMailer(config, app.log),
+    log: app.log,
+    now: deps.now,
+  });
+  await app.register(apiPlugin, { ctx: authCtx, constraints: appHost });
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });
   await app.register(editorRoutes, { config, editorDist: deps.editorDist, constraints: appHost });
 

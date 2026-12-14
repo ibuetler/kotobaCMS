@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -13,12 +14,17 @@
   "dependencies": {
     "@kotoba/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
+    "@simplewebauthn/server": "^14.2.0",
     "drizzle-orm": "^0.45.4",
+    "nodemailer": "^10.6.7",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "drizzle-kit": "^0.31.11"
   }
 }

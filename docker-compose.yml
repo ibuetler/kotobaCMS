@@ -125,6 +125,8 @@ services:
     restart: unless-stopped
     networks:
       - internal
+      # A container only on an internal network gets no published ports.
+      - egress
     ports:
       - '127.0.0.1:8026:8025'
 

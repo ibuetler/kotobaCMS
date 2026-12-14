@@ -9,6 +9,7 @@ const config = loadConfig({
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   SESSION_SECRET: 's'.repeat(32),
   PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
+  DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
 });
 
 let dbUp = true;
@@ -57,7 +58,7 @@ describe('host routing', () => {
 
     expect((await get('app.kotobacms.test', '/api/health')).json()).toEqual({
       status: 'ok',
-      milestone: 'M0',
+      milestone: 'M1',
     });
     expect((await get('app.kotobacms.test', '/api/nope')).statusCode).toBe(404);
   });

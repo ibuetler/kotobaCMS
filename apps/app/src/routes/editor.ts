@@ -13,8 +13,6 @@ interface Opts {
 export const editorRoutes: FastifyPluginAsync<Opts> = async (app, opts) => {
   const { constraints, editorDist } = opts;
 
-  app.get('/api/health', { constraints }, async () => ({ status: 'ok', milestone: 'M0' }));
-
   app.get('/*', { constraints }, async (req, reply) => {
     let urlPath: string;
     try {
