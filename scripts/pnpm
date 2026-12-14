@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run pnpm inside a Node 22 container so the host needs no Node install.
+# Usage: scripts/pnpm <pnpm args...>
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TTY_ARGS=()
+[ -t 0 ] && [ -t 1 ] && TTY_ARGS=(-it)
+exec docker run --rm ${TTY_ARGS[@]+"${TTY_ARGS[@]}"} \
+  -v "$ROOT":/work -w /work \
+  -v kotobacms-pnpm-store:/pnpm-store \
+  -e PNPM_STORE_DIR=/pnpm-store \
+  -e CI=true \
+  ${KOTOBA_PNPM_DOCKER_ARGS:-} \
+  node:22-bookworm-slim \
+  sh -c 'corepack enable >/dev/null 2>&1 && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm config set store-dir /pnpm-store >/dev/null && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm "$@"' pnpm "$@"

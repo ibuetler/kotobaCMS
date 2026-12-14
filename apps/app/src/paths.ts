@@ -1,0 +1,10 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+// Works from both src/ (tests) and dist/ (bundled): both sit directly in apps/app.
+const repoRoot = path.resolve(here, '../../..');
+
+export const migrationsFolder =
+  process.env.MIGRATIONS_DIR ?? path.join(repoRoot, 'packages/core/drizzle');
+export const editorDist = process.env.EDITOR_DIST ?? path.join(repoRoot, 'apps/editor/dist');

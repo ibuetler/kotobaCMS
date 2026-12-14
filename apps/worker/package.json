@@ -1,0 +1,14 @@
+{
+  "name": "@kotoba/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@kotoba/core": "workspace:*",
+    "pg-boss": "^12.42.0"
+  }
+}

@@ -1,0 +1,117 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d1b18;
+  --muted: #6b6560;
+  --line: #e4e0d9;
+  --panel: #fff;
+  --accent: #c2410c;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161412;
+    --fg: #f1ede7;
+    --muted: #a39d96;
+    --line: #2e2a26;
+    --panel: #1f1c19;
+    --accent: #fb923c;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+.shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-weight: 700;
+}
+.brand span {
+  color: var(--accent);
+}
+.status {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr minmax(20rem, 28rem);
+  min-height: 0;
+}
+.preview {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+}
+.chat {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: var(--panel);
+  min-height: 0;
+}
+.messages {
+  padding: 1rem;
+  overflow: auto;
+}
+.hint {
+  color: var(--muted);
+}
+.prompt {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+}
+.prompt textarea {
+  font: inherit;
+  resize: vertical;
+  padding: 0.6rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+.prompt button {
+  justify-self: end;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  border-radius: 0.4rem;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .preview {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

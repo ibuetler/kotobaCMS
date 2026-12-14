@@ -1,0 +1,143 @@
+# kotobaCMS behind the host's existing Traefik (REQUIREMENT.md §3.6, §6.2).
+# Usage: cp .env.example .env && edit, then `docker compose up -d --build`.
+name: kotobacms
+
+x-node-service: &node-service
+  image: kotobacms:${KOTOBA_IMAGE_TAG:-local}
+  build:
+    context: .
+    target: runtime
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://kotoba:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kotoba
+    PORT: '3000'
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  healthcheck:
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 10s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kotoba
+      POSTGRES_USER: kotoba
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kotoba -d kotoba']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *node-service
+    command: ['node', '--enable-source-maps', 'apps/app/dist/migrate.js']
+    restart: 'no'
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  app:
+    <<: *node-service
+    command: ['node', '--enable-source-maps', 'apps/app/dist/index.js']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal
+      - transit
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: ${TRAEFIK_NETWORK:-transit}
+      traefik.http.services.kotoba-app.loadbalancer.server.port: '3000'
+      # Landing page
+      traefik.http.routers.kotoba-landing.rule: Host(`${BASE_DOMAIN}`)
+      traefik.http.routers.kotoba-landing.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.kotoba-landing.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-myresolver}
+      traefik.http.routers.kotoba-landing.service: kotoba-app
+      # Editor, account pages, admin console, API
+      traefik.http.routers.kotoba-app.rule: Host(`app.${BASE_DOMAIN}`)
+      traefik.http.routers.kotoba-app.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.kotoba-app.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-myresolver}
+      traefik.http.routers.kotoba-app.service: kotoba-app
+      # Platform services for published sites (forms, reports)
+      traefik.http.routers.kotoba-forms.rule: Host(`forms.${BASE_DOMAIN}`)
+      traefik.http.routers.kotoba-forms.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.kotoba-forms.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-myresolver}
+      traefik.http.routers.kotoba-forms.service: kotoba-app
+
+  site-server:
+    <<: *node-service
+    command: ['node', '--enable-source-maps', 'apps/site-server/dist/index.js']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal
+      - transit
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: ${TRAEFIK_NETWORK:-transit}
+      traefik.http.services.kotoba-sites.loadbalancer.server.port: '3000'
+      # Draft previews. Per-site routers are generated into Traefik's file provider (M5).
+      traefik.http.routers.kotoba-preview.rule: Host(`preview.${BASE_DOMAIN}`)
+      traefik.http.routers.kotoba-preview.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.kotoba-preview.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-myresolver}
+      traefik.http.routers.kotoba-preview.service: kotoba-sites
+
+  worker:
+    <<: *node-service
+    command: ['node', '--enable-source-maps', 'apps/worker/dist/index.js']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal
+      - egress
+
+  # Local mail capture: `docker compose --profile dev up -d`, UI on http://127.0.0.1:8026
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ['dev']
+    restart: unless-stopped
+    networks:
+      - internal
+    ports:
+      - '127.0.0.1:8026:8025'
+
+networks:
+  # Postgres and service-to-service traffic; no route to the outside.
+  internal:
+    internal: true
+  # Outbound access for the worker (DNS checks, AI provider, SMTP).
+  egress: {}
+  # The existing Traefik network.
+  transit:
+    name: ${TRAEFIK_NETWORK:-transit}
+    external: true
+
+volumes:
+  pgdata:
