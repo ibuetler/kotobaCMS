@@ -1,21 +1,282 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
+import { Link, useParams } from 'react-router';
+import { t, type MessageKey } from '@kotoba/shared';
+import { ApiError, api, type SiteDetail } from '../api';
+import { Notice, errorText } from '../ui';
+import { normalizePath, previewSrc } from '../siteUtils';
+
+const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
+type Viewport = keyof typeof VIEWPORTS;
+
+const CHAT_WIDTH_KEY = 'kotoba.chatWidth';
+const CHAT_MIN = 280;
+const CHAT_MAX = 720;
+/** Renew the preview URL this long before its token expires. */
+const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+
+const clampWidth = (w: number) => Math.round(Math.min(CHAT_MAX, Math.max(CHAT_MIN, w)));
+
+function initialChatWidth(): number {
+  const stored = Number(localStorage.getItem(CHAT_WIDTH_KEY));
+  return Number.isFinite(stored) && stored > 0 ? clampWidth(stored) : 400;
+}
+
 /**
- * Editor (REQUIREMENT.md §4.4): preview on the left, AI chat on the right.
- * Placeholder until M2/M3.
+ * Editor (REQUIREMENT.md §4.4, ED-1/ED-2): sandboxed draft preview on the left,
+ * the AI panel on the right (prompting arrives in M3).
  */
 export function EditorShell() {
+  const { siteId = '' } = useParams();
+  const [site, setSite] = useState<SiteDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ base: string; expiresAt: number } | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  // `src` changes only on explicit navigation; `path` follows clicks inside the iframe.
+  const [src, setSrc] = useState<string | null>(null);
+  const [path, setPath] = useState('/');
+  const [pathInput, setPathInput] = useState('/');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [viewport, setViewport] = useState<Viewport>('desktop');
+  const [chatWidth, setChatWidth] = useState(initialChatWidth);
+  const [dragging, setDragging] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const pathRef = useRef('/');
+
+  useEffect(() => {
+    let active = true;
+    api<{ site: SiteDetail }>(`/api/sites/${encodeURIComponent(siteId)}`)
+      .then(({ site }) => active && setSite(site))
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadError(
+          err instanceof ApiError && err.status === 404 ? t('editor.notFound') : errorText(err),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [siteId]);
+
+  const fetchPreview = useCallback(
+    () =>
+      api<{ url: string; expiresAt: string }>(
+        `/api/sites/${encodeURIComponent(siteId)}/preview-token`,
+        {},
+      ).then(({ url, expiresAt }) => ({ base: url, expiresAt: new Date(expiresAt).getTime() })),
+    [siteId],
+  );
+
+  // First preview URL once the site is known.
+  useEffect(() => {
+    if (!site) return;
+    let active = true;
+    fetchPreview()
+      .then((p) => {
+        if (!active) return;
+        setPreview(p);
+        setSrc(previewSrc(p.base, pathRef.current));
+      })
+      .catch((err: unknown) => active && setPreviewError(errorText(err)));
+    return () => {
+      active = false;
+    };
+  }, [site, fetchPreview]);
+
+  // Renew the signed URL before it expires, staying on the current page.
+  useEffect(() => {
+    if (!preview) return;
+    const delay = Math.max(10_000, preview.expiresAt - Date.now() - REFRESH_MARGIN_MS);
+    const timer = setTimeout(() => {
+      fetchPreview()
+        .then((p) => {
+          setPreview(p);
+          setSrc(previewSrc(p.base, pathRef.current));
+        })
+        .catch((err: unknown) => setPreviewError(errorText(err)));
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [preview, fetchPreview]);
+
+  // Location reports from the preview. Its origin is opaque ("null"), so trust is
+  // established by the message source being our own iframe.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!frame.current || event.source !== frame.current.contentWindow) return;
+      const data = event.data as { type?: unknown; path?: unknown };
+      if (data?.type !== 'kotoba:preview-location' || typeof data.path !== 'string') return;
+      const p = normalizePath(data.path.slice(0, 500));
+      pathRef.current = p;
+      setPath(p);
+      setPathInput(p);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  function navigateTo(e: FormEvent) {
+    e.preventDefault();
+    if (!preview) return;
+    const p = normalizePath(pathInput);
+    pathRef.current = p;
+    setPath(p);
+    setPathInput(p);
+    setSrc(previewSrc(preview.base, p));
+    setReloadKey((k) => k + 1);
+  }
+
+  function reload() {
+    if (!preview) return;
+    setSrc(previewSrc(preview.base, pathRef.current));
+    setReloadKey((k) => k + 1);
+  }
+
+  // ---- Resizable split ------------------------------------------------------
+  const setWidth = (w: number) => {
+    const next = clampWidth(w);
+    setChatWidth(next);
+    localStorage.setItem(CHAT_WIDTH_KEY, String(next));
+  };
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (dragging) setWidth(window.innerWidth - e.clientX);
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    setDragging(false);
+  };
+  const onSeparatorKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 80 : 20;
+    if (e.key === 'ArrowLeft') setWidth(chatWidth + step);
+    else if (e.key === 'ArrowRight') setWidth(chatWidth - step);
+    else return;
+    e.preventDefault();
+  };
+
+  if (loadError) {
+    return (
+      <div className="page">
+        <Notice kind="error">{loadError}</Notice>
+        <Link to="/">{t('editor.back')}</Link>
+      </div>
+    );
+  }
+  if (!site) return <p className="page">{t('editor.loading')}</p>;
+
+  const width = VIEWPORTS[viewport];
+
   return (
-    <main className="split">
-      <section className="preview" aria-label="Site preview">
-        <p>Your site preview will appear here.</p>
+    <main
+      className={`split ${dragging ? 'dragging' : ''}`}
+      style={{ gridTemplateColumns: `minmax(0, 1fr) auto ${chatWidth}px` }}
+    >
+      <section className="preview-pane" aria-label={t('editor.preview')}>
+        <div className="preview-toolbar">
+          <Link to="/" className="muted" title={t('editor.back')}>
+            ←
+          </Link>
+          <span className="site-title">
+            <strong>{site.name}</strong>
+            <span className={`badge status-${site.status}`}>
+              {t(`site.status.${site.status}` as MessageKey)}
+            </span>
+          </span>
+          <form className="path-form" onSubmit={navigateTo}>
+            <label className="visually-hidden" htmlFor="preview-path">
+              {t('editor.path')}
+            </label>
+            <input
+              id="preview-path"
+              value={pathInput}
+              onChange={(e) => setPathInput(e.target.value)}
+              spellCheck={false}
+              autoComplete="off"
+            />
+            <button type="submit" className="btn small">
+              {t('editor.go')}
+            </button>
+          </form>
+          <button type="button" className="btn small" onClick={reload} disabled={!preview}>
+            {t('editor.reload')}
+          </button>
+          <div className="segmented" role="group" aria-label={t('editor.viewport')}>
+            {(Object.keys(VIEWPORTS) as Viewport[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                className={`btn small ${viewport === v ? 'on' : ''}`}
+                aria-pressed={viewport === v}
+                onClick={() => setViewport(v)}
+              >
+                {t(`editor.viewport.${v}` as MessageKey)}
+              </button>
+            ))}
+          </div>
+          {preview && (
+            <a
+              className="btn small"
+              href={previewSrc(preview.base, path)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('editor.openTab')}
+            </a>
+          )}
+        </div>
+        <div className="preview-stage">
+          {previewError && (
+            <Notice kind="error">
+              {t('editor.previewError')} {previewError}
+            </Notice>
+          )}
+          {src && (
+            <iframe
+              key={reloadKey}
+              ref={frame}
+              title={t('editor.preview')}
+              src={src}
+              // Never allow-same-origin: drafts run in an opaque origin (§3.4).
+              sandbox="allow-scripts allow-forms allow-popups allow-modals"
+              referrerPolicy="no-referrer"
+              className={viewport}
+              style={width ? { width: `${width}px` } : undefined}
+            />
+          )}
+        </div>
       </section>
-      <aside className="chat" aria-label="AI chat">
+      <div
+        className="splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t('editor.resize')}
+        aria-valuemin={CHAT_MIN}
+        aria-valuemax={CHAT_MAX}
+        aria-valuenow={chatWidth}
+        tabIndex={0}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onKeyDown={onSeparatorKey}
+      />
+      <aside className="chat" aria-label={t('editor.chat')}>
         <div className="messages">
-          <p className="hint">The AI prompt panel arrives in milestone M3.</p>
+          <h2>{t('editor.chat')}</h2>
+          <p className="hint">{t('editor.chatSoon')}</p>
         </div>
         <form className="prompt" onSubmit={(e) => e.preventDefault()}>
-          <textarea placeholder="Describe a change to your site…" disabled rows={3} />
+          <textarea placeholder={t('editor.promptPlaceholder')} disabled rows={3} />
           <button type="submit" className="btn primary" disabled>
-            Send
+            {t('editor.send')}
           </button>
         </form>
       </aside>

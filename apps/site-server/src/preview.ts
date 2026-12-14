@@ -81,7 +81,10 @@ export function registerPreview(app: FastifyInstance, opts: PreviewOptions): voi
     if (head) return reply.header('Content-Length', found.size).send();
     if (type.startsWith('text/html')) {
       const buf = await readFileLimited(found.file, MAX_INJECT_BYTES);
-      if (buf) return reply.send(injectBeforeBodyEnd(buf.toString('utf8'), navScript(opts.appOrigin, prefix)));
+      if (buf)
+        return reply.send(
+          injectBeforeBodyEnd(buf.toString('utf8'), navScript(opts.appOrigin, prefix)),
+        );
     }
     return reply.header('Content-Length', found.size).send(createReadStream(found.file));
   };

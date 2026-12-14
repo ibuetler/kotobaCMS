@@ -10,7 +10,15 @@ const run = promisify(execFile);
 export async function git(cwd: string, args: string[], env: Record<string, string> = {}) {
   const { stdout } = await run(
     'git',
-    ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', `safe.directory=${cwd}`, ...args],
+    [
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'core.fsmonitor=false',
+      '-c',
+      `safe.directory=${cwd}`,
+      ...args,
+    ],
     {
       cwd,
       maxBuffer: 32 * 1024 * 1024,
@@ -37,7 +45,11 @@ export async function gitInit(dir: string) {
 }
 
 /** Stages everything and commits; returns the new commit hash. */
-export async function gitCommitAll(dir: string, message: string, author: GitAuthor): Promise<string> {
+export async function gitCommitAll(
+  dir: string,
+  message: string,
+  author: GitAuthor,
+): Promise<string> {
   await git(dir, ['add', '--all']);
   await git(dir, ['commit', '--quiet', '--no-gpg-sign', '--allow-empty', '-m', message], {
     GIT_AUTHOR_NAME: author.name,

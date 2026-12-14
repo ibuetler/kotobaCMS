@@ -27,12 +27,15 @@ describe('presets', () => {
     expect(new Set(presets.map((p) => p.id)).size).toBe(8);
   });
 
-  it.each(presets.map((p) => [p.id, p] as const))('%s meets AA in light and dark', (_id, preset) => {
-    const palette = paletteFromPreset(preset);
-    expect(contrastProblems(palette.light)).toEqual([]);
-    expect(contrastProblems(palette.dark)).toEqual([]);
-    expect(isPaletteVariant(palette.light) && isPaletteVariant(palette.dark)).toBe(true);
-  });
+  it.each(presets.map((p) => [p.id, p] as const))(
+    '%s meets AA in light and dark',
+    (_id, preset) => {
+      const palette = paletteFromPreset(preset);
+      expect(contrastProblems(palette.light)).toEqual([]);
+      expect(contrastProblems(palette.dark)).toEqual([]);
+      expect(isPaletteVariant(palette.light) && isPaletteVariant(palette.dark)).toBe(true);
+    },
+  );
 });
 
 describe('derivePalette', () => {

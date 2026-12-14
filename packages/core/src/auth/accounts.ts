@@ -99,9 +99,7 @@ export async function registerUser(
     // Unique index race between the check and the insert.
     const violation = uniqueViolation(err);
     if (violation) {
-      const field = String(violation.constraint).includes('email')
-        ? 'email'
-        : 'username';
+      const field = String(violation.constraint).includes('email') ? 'email' : 'username';
       return { ok: false, error: { field, code: 'taken' } as RegisterError };
     }
     throw err;

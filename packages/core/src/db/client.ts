@@ -34,7 +34,11 @@ export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** The Postgres unique-violation error inside `err` (raw or wrapped by Drizzle as `cause`), else null. */
 export function uniqueViolation(err: unknown): { constraint?: string } | null {
-  for (let e: unknown = err, depth = 0; e && depth < 5; e = (e as { cause?: unknown }).cause, depth++) {
+  for (
+    let e: unknown = err, depth = 0;
+    e && depth < 5;
+    e = (e as { cause?: unknown }).cause, depth++
+  ) {
     if ((e as { code?: unknown }).code === '23505') return e as { constraint?: string };
   }
   return null;

@@ -4,7 +4,13 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { loadConfig, MemoryMailer, siteRepoDir, verifyPreviewToken, type Database } from '@kotoba/core';
+import {
+  loadConfig,
+  MemoryMailer,
+  siteRepoDir,
+  verifyPreviewToken,
+  type Database,
+} from '@kotoba/core';
 import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
 import { buildServer } from '../server.js';
 import { Client, flush } from '../__fixtures__/client.js';
@@ -41,7 +47,13 @@ describe.skipIf(!url)('sites API (integration)', () => {
     if (dataDir) await rm(dataDir, { recursive: true, force: true });
     dataDir = await mkdtemp(path.join(tmpdir(), 'kotoba-api-sites-'));
     mailer = new MemoryMailer();
-    app = await buildServer({ config: config(), database, editorDist: '/nonexistent', mailer, now: () => clock });
+    app = await buildServer({
+      config: config(),
+      database,
+      editorDist: '/nonexistent',
+      mailer,
+      now: () => clock,
+    });
   });
 
   async function user(name: string, verify = true) {
@@ -70,7 +82,12 @@ describe.skipIf(!url)('sites API (integration)', () => {
 
   it('requires a session everywhere', async () => {
     const c = await new Client(app).boot();
-    for (const p of ['/api/catalog', '/api/sites', '/api/sites/label-check?label=x', '/api/profiles/blog/preview.svg']) {
+    for (const p of [
+      '/api/catalog',
+      '/api/sites',
+      '/api/sites/label-check?label=x',
+      '/api/profiles/blog/preview.svg',
+    ]) {
       expect((await c.get(p)).statusCode, p).toBe(401);
     }
     expect((await c.post('/api/sites', site)).statusCode).toBe(401);
@@ -79,11 +96,15 @@ describe.skipIf(!url)('sites API (integration)', () => {
   it('serves the wizard catalog, colored thumbnails', async () => {
     const c = await user('alice');
     const cat = (await c.get('/api/catalog')).json();
-    expect(cat.profiles.map((p: { id: string }) => p.id)).toEqual(['blog', 'product', 'company', 'portfolio']);
+    expect(cat.profiles.map((p: { id: string }) => p.id)).toEqual([
+      'blog',
+      'product',
+      'company',
+      'portfolio',
+    ]);
     expect(cat.presets[0]).toMatchObject({ id: 'ember', name: 'Ember', presetId: 'ember' });
     expect(cat.presets[0].light.primary).toMatch(/^#[0-9a-f]{6}$/);
     expect(cat.baseDomain).toBe('kotobacms.test');
-
 
     const svg = await c.get('/api/profiles/blog/preview.svg?primary=%23ff0000');
     expect(svg.headers['content-type']).toBe('image/svg+xml');
@@ -98,11 +119,22 @@ describe.skipIf(!url)('sites API (integration)', () => {
     const res = await c.post('/api/sites', site);
     expect(res.statusCode).toBe(201);
     const created = res.json().site;
-    expect(created).toMatchObject({ name: 'Alice writes', status: 'draft', role: 'owner', hostname: 'alice.kotobacms.test' });
+    expect(created).toMatchObject({
+      name: 'Alice writes',
+      status: 'draft',
+      role: 'owner',
+      hostname: 'alice.kotobacms.test',
+    });
     expect(existsSync(path.join(siteRepoDir(dataDir, created.id), 'services.html'))).toBe(true);
 
-    expect((await c.get('/api/sites/label-check?label=alice')).json()).toEqual({ available: false, reason: 'taken' });
-    expect((await c.get('/api/sites')).json()).toMatchObject({ sites: [{ id: created.id, hostname: 'alice.kotobacms.test' }], limit: 10 });
+    expect((await c.get('/api/sites/label-check?label=alice')).json()).toEqual({
+      available: false,
+      reason: 'taken',
+    });
+    expect((await c.get('/api/sites')).json()).toMatchObject({
+      sites: [{ id: created.id, hostname: 'alice.kotobacms.test' }],
+      limit: 10,
+    });
     const detail = (await c.get(`/api/sites/${created.id}`)).json().site;
     expect(detail.palette.presetId).toBe('teal');
     const thumb = await c.get(`/api/sites/${created.id}/thumbnail.svg`);
@@ -119,10 +151,21 @@ describe.skipIf(!url)('sites API (integration)', () => {
     const c = await user('alice');
     const taken = await c.post('/api/sites', site);
     expect(taken.statusCode).toBe(201);
-    expect((await c.post('/api/sites', site)).json()).toEqual({ error: 'site_taken', field: 'label' });
-    expect((await c.post('/api/sites', { ...site, label: 'app' })).json()).toEqual({ error: 'site_reserved', field: 'label' });
-    expect((await c.post('/api/sites', { ...site, label: 'shop', profile: 'shop' })).json()).toEqual({ error: 'site_invalid', field: 'profile' });
-    expect((await c.post('/api/sites', { ...site, palette: { presetId: 'a', primary: '#000000' } })).statusCode).toBe(400);
+    expect((await c.post('/api/sites', site)).json()).toEqual({
+      error: 'site_taken',
+      field: 'label',
+    });
+    expect((await c.post('/api/sites', { ...site, label: 'app' })).json()).toEqual({
+      error: 'site_reserved',
+      field: 'label',
+    });
+    expect(
+      (await c.post('/api/sites', { ...site, label: 'shop', profile: 'shop' })).json(),
+    ).toEqual({ error: 'site_invalid', field: 'profile' });
+    expect(
+      (await c.post('/api/sites', { ...site, palette: { presetId: 'a', primary: '#000000' } }))
+        .statusCode,
+    ).toBe(400);
   });
 
   it('requires a verified email', async () => {

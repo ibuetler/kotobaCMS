@@ -76,7 +76,6 @@ export interface SessionInfo {
   pendingMfa: boolean;
 }
 
-
 export interface ProfileInfo {
   id: string;
   name: string;
@@ -92,7 +91,8 @@ export interface Catalog {
   baseDomain: string;
 }
 
-export type SiteStatus = 'draft' | 'pending_approval' | 'pending_dns' | 'live' | 'suspended' | 'deleted';
+export type SiteStatus =
+  'draft' | 'pending_approval' | 'pending_dns' | 'live' | 'suspended' | 'deleted';
 export type SiteRole = 'owner' | 'editor' | 'superadmin';
 
 export interface SiteSummary {
@@ -113,5 +113,4 @@ export interface SiteDetail extends SiteSummary {
 }
 
 export type LabelCheck =
-  | { available: true }
-  | { available: false; reason: 'invalid' | 'reserved' | 'taken' };
+  { available: true } | { available: false; reason: 'invalid' | 'reserved' | 'taken' };

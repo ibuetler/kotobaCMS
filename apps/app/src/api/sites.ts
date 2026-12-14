@@ -79,39 +79,48 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AuthContext; catalog: Profile
     };
   });
 
-  app.get<{ Params: { id: string }; Querystring: { preset?: string; primary?: string; dark?: string } }>(
-    '/api/profiles/:id/preview.svg',
-    async (req, reply) => {
-      requireUser(req);
-      const { preset, primary, dark } = req.query;
-      let palette;
-      if (preset) {
-        const p = catalog.preset(preset);
-        palette = p && paletteFromPreset(p);
-      } else if (primary && HEX_RE.test(primary.toLowerCase())) {
-        palette = derivePalette(primary.toLowerCase());
-      } else {
-        palette = paletteFromPreset(catalog.presets[0]!);
-      }
-      const colors: PaletteVariant | undefined = palette && (dark === '1' ? palette.dark : palette.light);
-      const svg = colors && catalog.previewSvg(req.params.id, colors);
-      if (!svg) throw new ApiError(404, 'not_found');
-      return sendSvg(reply, svg);
-    },
-  );
+  app.get<{
+    Params: { id: string };
+    Querystring: { preset?: string; primary?: string; dark?: string };
+  }>('/api/profiles/:id/preview.svg', async (req, reply) => {
+    requireUser(req);
+    const { preset, primary, dark } = req.query;
+    let palette;
+    if (preset) {
+      const p = catalog.preset(preset);
+      palette = p && paletteFromPreset(p);
+    } else if (primary && HEX_RE.test(primary.toLowerCase())) {
+      palette = derivePalette(primary.toLowerCase());
+    } else {
+      palette = paletteFromPreset(catalog.presets[0]!);
+    }
+    const colors: PaletteVariant | undefined =
+      palette && (dark === '1' ? palette.dark : palette.light);
+    const svg = colors && catalog.previewSvg(req.params.id, colors);
+    if (!svg) throw new ApiError(404, 'not_found');
+    return sendSvg(reply, svg);
+  });
 
   app.get<{ Querystring: { label?: string } }>(
     '/api/sites/label-check',
     { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
     async (req) => {
       requireUser(req);
-      return checkLabelAvailability(ctx, String(req.query.label ?? '').trim().toLowerCase());
+      return checkLabelAvailability(
+        ctx,
+        String(req.query.label ?? '')
+          .trim()
+          .toLowerCase(),
+      );
     },
   );
 
   app.get('/api/sites', async (req) => {
     const { user } = requireUser(req);
-    return { sites: await listSitesForUser(ctx, user.id), limit: user.isSuperadmin ? null : ctx.config.SITES_PER_USER_LIMIT };
+    return {
+      sites: await listSitesForUser(ctx, user.id),
+      limit: user.isSuperadmin ? null : ctx.config.SITES_PER_USER_LIMIT,
+    };
   });
 
   app.post(
@@ -124,11 +133,14 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AuthContext; catalog: Profile
       if (!result.ok) {
         const { field, code } = result.error;
         if (code === 'email_unverified') throw new ApiError(403, 'email_unverified');
-        if (code === 'site_limit') throw new ApiError(403, 'site_limit', { limit: ctx.config.SITES_PER_USER_LIMIT });
+        if (code === 'site_limit')
+          throw new ApiError(403, 'site_limit', { limit: ctx.config.SITES_PER_USER_LIMIT });
         throw new ApiError(code === 'taken' ? 409 : 400, `site_${code}`, { field });
       }
       const created = await getSiteForUser(ctx, user, result.site.id);
-      return reply.code(201).send({ site: siteDetail(result.site, 'owner', created?.hostname ?? null) });
+      return reply
+        .code(201)
+        .send({ site: siteDetail(result.site, 'owner', created?.hostname ?? null) });
     },
   );
 

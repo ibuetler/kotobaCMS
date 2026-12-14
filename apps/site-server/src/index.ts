@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify';
 import { ConfigError, loadConfig } from '@kotoba/core';
 import { buildSiteServer } from './server.js';
 
@@ -11,7 +12,7 @@ async function main() {
       level: config.LOG_LEVEL,
       serializers: {
         // Preview URLs carry a bearer token: never write it to the logs.
-        req: (req: { method: string; url: string; headers: Record<string, unknown> }) => ({
+        req: (req: FastifyRequest) => ({
           method: req.method,
           url: req.url.replace(/^\/s\/[^/?]+/, '/s/[token]'),
           host: req.headers.host,

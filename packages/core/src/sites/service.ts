@@ -59,7 +59,11 @@ export async function checkLabelAvailability(
   const problem = checkSiteLabel(label);
   if (problem) return { available: false, reason: problem };
   const host = platformHostname(label, ctx.config.BASE_DOMAIN);
-  const [taken] = await ctx.db.select({ id: hostnames.id }).from(hostnames).where(eq(hostnames.hostname, host)).limit(1);
+  const [taken] = await ctx.db
+    .select({ id: hostnames.id })
+    .from(hostnames)
+    .where(eq(hostnames.hostname, host))
+    .limit(1);
   return taken ? { available: false, reason: 'taken' } : { available: true };
 }
 
@@ -78,8 +82,10 @@ export async function createSite(
   const label = input.label.trim().toLowerCase();
   const description = input.description?.trim() || undefined;
 
-  if (!user.emailVerifiedAt && !user.isSuperadmin) return { ok: false, error: { field: null, code: 'email_unverified' } };
-  if (!name || name.length > SITE_NAME_MAX) return { ok: false, error: { field: 'name', code: 'invalid' } };
+  if (!user.emailVerifiedAt && !user.isSuperadmin)
+    return { ok: false, error: { field: null, code: 'email_unverified' } };
+  if (!name || name.length > SITE_NAME_MAX)
+    return { ok: false, error: { field: 'name', code: 'invalid' } };
   if (description && description.length > SITE_DESCRIPTION_MAX) {
     return { ok: false, error: { field: 'description', code: 'invalid' } };
   }
@@ -100,7 +106,10 @@ export async function createSite(
   if (await checkBanned(ctx.db, name, { ...flag, context: 'site.name' })) {
     return { ok: false, error: { field: 'name', code: 'banned' } };
   }
-  if (description && (await checkBanned(ctx.db, description, { ...flag, context: 'site.description' }))) {
+  if (
+    description &&
+    (await checkBanned(ctx.db, description, { ...flag, context: 'site.description' }))
+  ) {
     return { ok: false, error: { field: 'description', code: 'banned' } };
   }
 
@@ -109,7 +118,13 @@ export async function createSite(
       .select({ n: count() })
       .from(siteMembers)
       .innerJoin(sites, eq(sites.id, siteMembers.siteId))
-      .where(and(eq(siteMembers.userId, user.id), eq(siteMembers.role, 'owner'), ne(sites.status, 'deleted')));
+      .where(
+        and(
+          eq(siteMembers.userId, user.id),
+          eq(siteMembers.role, 'owner'),
+          ne(sites.status, 'deleted'),
+        ),
+      );
     if ((owned?.n ?? 0) >= ctx.config.SITES_PER_USER_LIMIT) {
       return { ok: false, error: { field: null, code: 'site_limit' } };
     }
@@ -131,7 +146,9 @@ export async function createSite(
         })
         .returning();
       await tx.insert(siteMembers).values({ siteId: created!.id, userId: user.id, role: 'owner' });
-      await tx.insert(hostnames).values({ siteId: created!.id, hostname: host, kind: 'platform', isPrimary: true });
+      await tx
+        .insert(hostnames)
+        .values({ siteId: created!.id, hostname: host, kind: 'platform', isPrimary: true });
       await audit(tx, {
         action: 'site.created',
         actorUserId: user.id,
@@ -189,7 +206,9 @@ export async function listSitesForUser(ctx: AuthContext, userId: string): Promis
     .from(siteMembers)
     .innerJoin(sites, eq(sites.id, siteMembers.siteId))
     .leftJoin(hostnames, and(eq(hostnames.siteId, sites.id), eq(hostnames.isPrimary, true)))
-    .where(and(eq(siteMembers.userId, userId), ne(sites.status, 'deleted'), isNull(sites.deletedAt)))
+    .where(
+      and(eq(siteMembers.userId, userId), ne(sites.status, 'deleted'), isNull(sites.deletedAt)),
+    )
     .orderBy(desc(sites.updatedAt));
   return rows.map(({ site, role, hostname }) => ({
     id: site.id,

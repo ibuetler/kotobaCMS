@@ -37,7 +37,8 @@ export const en = {
   'error.notFound': 'Not found',
   'site.notFound.title': 'Site not found',
   'site.notFound.body': 'There is no published site at this address.',
-  'preview.unavailable': 'This preview link is invalid or has expired. Reopen the site in the editor.',
+  'preview.unavailable':
+    'This preview link is invalid or has expired. Reopen the site in the editor.',
 
   // ---- Editor SPA: auth and account
   'nav.sites': 'Sites',
@@ -119,7 +120,8 @@ export const en = {
   'wizard.address.hint': 'Lowercase letters, digits and hyphens. This cannot be changed later.',
   'wizard.address.checking': 'Checking…',
   'wizard.address.available': '{host} is available.',
-  'wizard.address.invalid': 'Use 1–32 lowercase letters, digits or single hyphens; no hyphen at the start or end.',
+  'wizard.address.invalid':
+    'Use 1–32 lowercase letters, digits or single hyphens; no hyphen at the start or end.',
   'wizard.address.reserved': 'This address is reserved.',
   'wizard.address.taken': 'This address is already taken.',
   'wizard.address.banned': 'This address is not allowed.',
@@ -132,7 +134,8 @@ export const en = {
   'wizard.colors.dark': 'Show dark mode',
   'wizard.details.title': 'A few details',
   'wizard.details.description': 'Short description (optional)',
-  'wizard.details.descriptionHint': 'What is the site about, and who is it for? Used for search engines and by the AI.',
+  'wizard.details.descriptionHint':
+    'What is the site about, and who is it for? Used for search engines and by the AI.',
   'wizard.details.language': 'Language of the site content',
   'wizard.summary.title': 'Ready to create',
   'wizard.summary.name': 'Name',
@@ -158,7 +161,8 @@ export const en = {
   'editor.resize': 'Resize panels',
   'editor.previewError': 'The preview could not be loaded.',
   'editor.chat': 'AI assistant',
-  'editor.chatSoon': 'The AI prompt panel arrives in the next milestone (M3). The preview on the left already shows your draft.',
+  'editor.chatSoon':
+    'The AI prompt panel arrives in the next milestone (M3). The preview on the left already shows your draft.',
   'editor.promptPlaceholder': 'Describe a change to your site…',
   'editor.send': 'Send',
   'account.title': 'Account',

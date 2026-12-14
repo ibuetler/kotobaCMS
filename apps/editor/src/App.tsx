@@ -19,6 +19,7 @@ import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/TokenPages';
 import { Account } from './pages/Account';
 import { Dashboard } from './pages/Dashboard';
 import { EditorShell } from './pages/EditorShell';
+import { NewSite } from './pages/NewSite';
 
 /** Requires a full session; superadmins without 2FA are sent to enroll first. */
 function RequireUser({ children }: { children: ReactNode }) {
@@ -103,6 +104,7 @@ export function App() {
           >
             <Route index element={<Dashboard />} />
             <Route path="/account" element={<Account />} />
+            <Route path="/sites/new" element={<NewSite />} />
             <Route path="/sites/:siteId" element={<EditorShell />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

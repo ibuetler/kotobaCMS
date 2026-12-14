@@ -2,7 +2,17 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { themeCss, type Palette } from '@kotoba/shared';
 
-const TEXT_EXT = new Set(['.html', '.htm', '.xml', '.txt', '.css', '.js', '.json', '.svg', '.webmanifest']);
+const TEXT_EXT = new Set([
+  '.html',
+  '.htm',
+  '.xml',
+  '.txt',
+  '.css',
+  '.js',
+  '.json',
+  '.svg',
+  '.webmanifest',
+]);
 
 export function siteRoot(dataDir: string, siteId: string): string {
   if (!/^[0-9a-f-]{36}$/.test(siteId)) throw new Error('invalid site id');
@@ -15,7 +25,10 @@ export function siteRepoDir(dataDir: string, siteId: string): string {
 }
 
 const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 /** Replaces `{{key}}` placeholders with HTML/XML-escaped values; unknown keys stay. */
 export function renderTemplate(text: string, vars: Record<string, string>): string {

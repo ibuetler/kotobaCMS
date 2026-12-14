@@ -17,7 +17,10 @@ const CSP =
 let dataDir: string;
 let app: ReturnType<typeof buildSiteServer>;
 const token = (siteId = SITE, minutes = 30) =>
-  createPreviewToken({ siteId, userId: 'u1', expiresAt: new Date(NOW.getTime() + minutes * 60_000) }, SECRET);
+  createPreviewToken(
+    { siteId, userId: 'u1', expiresAt: new Date(NOW.getTime() + minutes * 60_000) },
+    SECRET,
+  );
 const preview = (url: string) => app.inject({ url, headers: { host: 'preview.kotobacms.test' } });
 
 beforeAll(async () => {
@@ -35,8 +38,16 @@ beforeAll(async () => {
   await writeFile(path.join(repo, '.env'), 'secret');
   await mkdir(path.join(dataDir, 'sites', OTHER, 'repo'), { recursive: true });
   await writeFile(path.join(dataDir, 'sites', OTHER, 'repo', 'private.html'), 'other site');
-  await symlink(path.join(dataDir, 'sites', OTHER, 'repo', 'private.html'), path.join(repo, 'leak.html'));
-  app = buildSiteServer({ baseDomain: 'kotobacms.test', dataDir, previewTokenSecret: SECRET, now: () => NOW });
+  await symlink(
+    path.join(dataDir, 'sites', OTHER, 'repo', 'private.html'),
+    path.join(repo, 'leak.html'),
+  );
+  app = buildSiteServer({
+    baseDomain: 'kotobacms.test',
+    dataDir,
+    previewTokenSecret: SECRET,
+    now: () => NOW,
+  });
 });
 
 afterAll(async () => {
@@ -57,7 +68,10 @@ describe('site-server', () => {
   });
 
   it('does not serve previews on other hosts', async () => {
-    const res = await app.inject({ url: `/s/${token()}/`, headers: { host: 'mysite.kotobacms.test' } });
+    const res = await app.inject({
+      url: `/s/${token()}/`,
+      headers: { host: 'mysite.kotobacms.test' },
+    });
     expect(res.statusCode).toBe(404);
     expect(res.body).not.toContain('Home');
   });
@@ -98,7 +112,14 @@ describe('draft preview', () => {
 
   it('never serves hidden files, traversal or symlinks out of the site', async () => {
     const t = token();
-    for (const p of ['.git/config', '.env', '%2egit/config', '..%2f..%2f' + OTHER + '/repo/private.html', 'leak.html', 'assets/..%2f.env']) {
+    for (const p of [
+      '.git/config',
+      '.env',
+      '%2egit/config',
+      '..%2f..%2f' + OTHER + '/repo/private.html',
+      'leak.html',
+      'assets/..%2f.env',
+    ]) {
       const res = await preview(`/s/${t}/${p}`);
       expect(res.body, p).not.toContain('secret');
       expect(res.body, p).not.toContain('other site');
