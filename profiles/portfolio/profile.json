@@ -1,0 +1,13 @@
+{
+  "id": "portfolio",
+  "name": "Portfolio / personal",
+  "description": "A project gallery, about page, CV and contact.",
+  "defaultDescription": "Designer and maker. Selected work from recent years.",
+  "pages": [
+    "index.html",
+    "about.html",
+    "cv.html",
+    "contact.html"
+  ],
+  "order": 4
+}

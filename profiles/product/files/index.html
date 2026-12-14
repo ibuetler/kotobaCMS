@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{site.name}}</title>
+    <meta name="description" content="{{site.description}}" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/product.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#pricing">Pricing</a></li>
+          <li><a href="index.html#faq">FAQ</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section hero">
+        <div class="container hero-grid">
+          <div>
+            <p class="eyebrow">Introducing {{site.name}}</p>
+            <h1>The easiest way to get it done</h1>
+            <p class="lead">{{site.description}}</p>
+            <div class="actions">
+              <a class="button" href="#pricing">Get started</a>
+              <a class="button secondary" href="#features">See features</a>
+            </div>
+          </div>
+          <div class="placeholder" role="img" aria-label="Product screenshot placeholder"></div>
+        </div>
+      </section>
+      <section class="section alt" id="features" aria-labelledby="features-title">
+        <div class="container">
+          <div class="center">
+            <p class="eyebrow">Features</p>
+            <h2 id="features-title">Everything you need, nothing you don't</h2>
+          </div>
+          <div class="grid">
+              <div class="card">
+                <div class="icon" aria-hidden="true">F</div>
+                <h3>Fast</h3>
+                <p class="muted">Built to get out of your way, so you can focus on what matters.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">S</div>
+                <h3>Simple</h3>
+                <p class="muted">Set up in minutes. No manual, no training, no surprises.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">S</div>
+                <h3>Secure</h3>
+                <p class="muted">Your data is protected with sensible defaults from day one.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">S</div>
+                <h3>Supported</h3>
+                <p class="muted">Real people answer your questions within one business day.</p>
+              </div>
+          </div>
+        </div>
+      </section>
+      <section class="section" id="pricing" aria-labelledby="pricing-title">
+        <div class="container">
+          <div class="center">
+            <p class="eyebrow">Pricing</p>
+            <h2 id="pricing-title">Simple, transparent pricing</h2>
+          </div>
+          <div class="grid pricing">
+              <div class="card">
+                <h3>Starter</h3>
+                <p class="price">Free</p>
+                <ul><li>Core features</li><li>Community support</li></ul>
+                <a class="button secondary" href="#contact">Choose Starter</a>
+              </div>
+              <div class="card highlight">
+                <h3>Pro</h3>
+                <p class="price">$19 / month</p>
+                <ul><li>Everything in Starter</li><li>Priority support</li><li>Advanced settings</li></ul>
+                <a class="button" href="#contact">Choose Pro</a>
+              </div>
+              <div class="card">
+                <h3>Team</h3>
+                <p class="price">$49 / month</p>
+                <ul><li>Everything in Pro</li><li>Up to 10 users</li><li>Shared workspace</li></ul>
+                <a class="button secondary" href="#contact">Choose Team</a>
+              </div>
+          </div>
+        </div>
+      </section>
+      <section class="section alt" id="faq" aria-labelledby="faq-title">
+        <div class="narrow">
+          <h2 id="faq-title" class="center">Frequently asked questions</h2>
+          <div class="stack">
+              <details class="card">
+                <summary><strong>How do I get started?</strong></summary>
+                <p class="muted">Sign up, follow the three-step setup and you are ready to go.</p>
+              </details>
+              <details class="card">
+                <summary><strong>Can I cancel at any time?</strong></summary>
+                <p class="muted">Yes. There is no contract and no cancellation fee.</p>
+              </details>
+              <details class="card">
+                <summary><strong>Is there a free trial?</strong></summary>
+                <p class="muted">The Starter plan is free forever. Paid plans include a 14-day trial.</p>
+              </details>
+          </div>
+        </div>
+      </section>
+      <section class="section center" id="contact" aria-labelledby="cta-title">
+        <div class="narrow">
+          <h2 id="cta-title">Ready to try {{site.name}}?</h2>
+          <p class="lead">Start today. It takes less than five minutes.</p>
+          <div class="actions centered"><a class="button" href="mailto:hello@example.com">Contact us</a></div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

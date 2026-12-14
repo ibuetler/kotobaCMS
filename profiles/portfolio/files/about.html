@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>About · {{site.name}}</title>
+    <meta name="description" content="About {{site.name}}" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/portfolio.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html">Work</a></li>
+          <li><a href="about.html" aria-current="page">About</a></li>
+          <li><a href="cv.html">CV</a></li>
+          <li><a href="contact.html">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section">
+        <div class="container two-col">
+          <div class="placeholder portrait" role="img" aria-label="Portrait placeholder"></div>
+          <div class="prose">
+            <h1>About me</h1>
+            <p class="lead">{{site.description}}</p>
+            <p>Introduce yourself: what you do, who you work for and what you enjoy most. Upload a portrait and ask the AI to put it here.</p>
+            <p><a class="button" href="contact.html">Work with me</a></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

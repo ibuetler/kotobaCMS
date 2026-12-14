@@ -1,0 +1,10 @@
+[
+  { "id": "ember", "name": "Ember", "primary": "#c2410c" },
+  { "id": "ocean", "name": "Ocean", "primary": "#0369a1" },
+  { "id": "forest", "name": "Forest", "primary": "#15803d", "accentShift": 200 },
+  { "id": "plum", "name": "Plum", "primary": "#7e22ce", "accentShift": 120 },
+  { "id": "graphite", "name": "Graphite", "primary": "#374151", "accentShift": 180 },
+  { "id": "rose", "name": "Rose", "primary": "#be123c", "accentShift": 170 },
+  { "id": "teal", "name": "Teal", "primary": "#0f766e", "accentShift": 190 },
+  { "id": "sunflower", "name": "Sunflower", "primary": "#a16207", "accentShift": 210 }
+]

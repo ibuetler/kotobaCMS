@@ -1,0 +1,14 @@
+{
+  "id": "blog",
+  "name": "Blog",
+  "description": "Posts, an archive, an about page and an RSS feed.",
+  "defaultDescription": "Notes, ideas and stories, written in public.",
+  "pages": [
+    "index.html",
+    "posts.html",
+    "about.html",
+    "posts/welcome.html",
+    "feed.xml"
+  ],
+  "order": 1
+}

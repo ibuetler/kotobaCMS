@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found · {{site.name}}</title>
+    <meta name="description" content="Page not found" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="posts.html">All posts</a></li>
+          <li><a href="about.html">About</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section center">
+        <div class="narrow">
+          <p class="eyebrow">404</p>
+          <h1>This page does not exist</h1>
+          <p class="lead">The link may be old, or the page was moved.</p>
+          <div class="actions centered"><a class="button" href="index.html">Back to the home page</a></div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

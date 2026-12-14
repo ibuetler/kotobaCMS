@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { classifyHost, t } from '@kotoba/shared';
+import { registerPreview } from './preview.js';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -9,11 +10,14 @@ function notFoundPage(title: string, body: string): string {
 
 /**
  * Serves published sites (by Host header) and draft previews on preview.BASE_DOMAIN.
- * M0: placeholder responses only; publishing arrives in M5, previews in M2.
+ * Publishing arrives in M5; until then every non-preview host answers "not found".
  */
 export function buildSiteServer(opts: {
   baseDomain: string;
+  dataDir: string;
+  previewTokenSecret: string;
   logger?: FastifyServerOptions['logger'];
+  now?: () => Date;
 }): FastifyInstance {
   const app = Fastify({
     logger: opts.logger ?? false,
@@ -22,9 +26,26 @@ export function buildSiteServer(opts: {
 
   app.get('/healthz', async () => ({ status: 'ok' }));
 
-  app.addHook('onSend', async (_req, reply) => {
+  const previewHost = `preview.${opts.baseDomain}`;
+  const previewCsp = `sandbox allow-scripts allow-forms allow-popups allow-modals; frame-ancestors https://app.${opts.baseDomain}`;
+
+  app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Cache-Control', 'no-store');
+    if (classifyHost(req.headers.host, opts.baseDomain) === 'preview') {
+      // Drafts always run in an opaque, sandboxed origin (REQUIREMENT.md §3.4).
+      reply.header('Content-Security-Policy', previewCsp);
+      reply.header('Referrer-Policy', 'no-referrer');
+      reply.header('X-Robots-Tag', 'noindex, nofollow');
+    }
+  });
+
+  registerPreview(app, {
+    dataDir: opts.dataDir,
+    secret: opts.previewTokenSecret,
+    appOrigin: `https://app.${opts.baseDomain}`,
+    previewHost,
+    now: opts.now,
   });
 
   app.setNotFoundHandler(async (req, reply) => {
@@ -33,13 +54,6 @@ export function buildSiteServer(opts: {
       kind === 'preview'
         ? [t('error.notFound'), t('preview.unavailable')]
         : [t('site.notFound.title'), t('site.notFound.body')];
-    if (kind === 'preview') {
-      // Drafts always run in an opaque, sandboxed origin (REQUIREMENT.md §3.4).
-      reply.header(
-        'Content-Security-Policy',
-        `sandbox allow-scripts allow-forms allow-popups allow-modals; frame-ancestors https://app.${opts.baseDomain}`,
-      );
-    }
     return reply.code(404).type('text/html; charset=utf-8').send(notFoundPage(title, body));
   });
 

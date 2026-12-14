@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>All posts · {{site.name}}</title>
+    <meta name="description" content="Every post on {{site.name}}" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="posts.html" aria-current="page">All posts</a></li>
+          <li><a href="about.html">About</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section">
+        <div class="narrow">
+          <h1>All posts</h1>
+          <ul class="grid plain">
+              <li class="card">
+                <a class="tag" href="#news">News</a>
+                <h3><a href="posts/welcome.html">Welcome to {{site.name}}</a></h3>
+                <p class="muted">Why this blog exists and what you can expect to read here.</p>
+              </li>
+              <li class="card">
+                <a class="tag" href="#process">Process</a>
+                <h3><a href="posts/how-i-work.html">How I write</a></h3>
+                <p class="muted">A look at the process behind every post, from first idea to published page.</p>
+              </li>
+              <li class="card">
+                <a class="tag" href="#recommendations">Recommendations</a>
+                <h3><a href="posts/reading-list.html">A reading list to start with</a></h3>
+                <p class="muted">Five pieces that shaped how I think about this topic.</p>
+              </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

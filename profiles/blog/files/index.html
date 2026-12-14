@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{site.name}}</title>
+    <meta name="description" content="{{site.description}}" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="alternate" type="application/rss+xml" title="{{site.name}}" href="feed.xml" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html" aria-current="page">Home</a></li>
+          <li><a href="posts.html">All posts</a></li>
+          <li><a href="about.html">About</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section">
+        <div class="narrow">
+          <p class="eyebrow">Blog</p>
+          <h1>{{site.name}}</h1>
+          <p class="lead">{{site.description}}</p>
+        </div>
+      </section>
+      <section class="section alt" aria-labelledby="latest">
+        <div class="container">
+          <h2 id="latest">Latest posts</h2>
+          <div class="grid">
+              <article class="card">
+                <a class="tag" href="posts.html">News</a>
+                <h3><a href="posts/welcome.html">Welcome to {{site.name}}</a></h3>
+                <p class="muted">Why this blog exists and what you can expect to read here.</p>
+              </article>
+              <article class="card">
+                <a class="tag" href="posts.html">Process</a>
+                <h3><a href="posts/how-i-work.html">How I write</a></h3>
+                <p class="muted">A look at the process behind every post, from first idea to published page.</p>
+              </article>
+              <article class="card">
+                <a class="tag" href="posts.html">Recommendations</a>
+                <h3><a href="posts/reading-list.html">A reading list to start with</a></h3>
+                <p class="muted">Five pieces that shaped how I think about this topic.</p>
+              </article>
+          </div>
+          <p class="actions"><a class="button secondary" href="posts.html">All posts</a> <a class="button secondary" href="feed.xml">RSS feed</a></p>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

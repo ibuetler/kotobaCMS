@@ -58,7 +58,7 @@ describe('host routing', () => {
 
     expect((await get('app.kotobacms.test', '/api/health')).json()).toEqual({
       status: 'ok',
-      milestone: 'M1',
+      milestone: 'M2',
     });
     expect((await get('app.kotobacms.test', '/api/nope')).statusCode).toBe(404);
   });

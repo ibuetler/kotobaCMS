@@ -1,0 +1,18 @@
+/* Company website additions */
+.two-col {
+  display: grid;
+  gap: 2.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  align-items: start;
+}
+.stat {
+  font-size: clamp(2.4rem, 6vw, 3.4rem);
+  font-weight: 800;
+  color: var(--color-primary);
+  margin: 0;
+}
+.avatar {
+  width: 8rem;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+}

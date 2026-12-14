@@ -1,0 +1,10 @@
+{
+  "id": "product",
+  "name": "Product / landing page",
+  "description": "One page with hero, features, pricing, FAQ and a call to action.",
+  "defaultDescription": "The simple tool that saves your team hours every week.",
+  "pages": [
+    "index.html"
+  ],
+  "order": 2
+}

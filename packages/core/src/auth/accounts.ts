@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { audit } from '../audit.js';
 import { generateToken, hashToken } from '../crypto.js';
+import { uniqueViolation } from '../db/client.js';
 import { emailTokens, sessions, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../passwords.js';
 import { checkBanned } from './banned.js';
@@ -96,8 +97,9 @@ export async function registerUser(
       return { ok: false, error: { field: err.field, code: 'taken' } as RegisterError };
     }
     // Unique index race between the check and the insert.
-    if ((err as { code?: string }).code === '23505') {
-      const field = String((err as { constraint?: string }).constraint).includes('email')
+    const violation = uniqueViolation(err);
+    if (violation) {
+      const field = String(violation.constraint).includes('email')
         ? 'email'
         : 'username';
       return { ok: false, error: { field, code: 'taken' } as RegisterError };

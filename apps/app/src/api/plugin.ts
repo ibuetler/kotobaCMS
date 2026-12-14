@@ -5,6 +5,7 @@ import {
   safeEqual,
   twoFactorStatus,
   type AuthContext,
+  type ProfileCatalog,
   type SessionUser,
 } from '@kotoba/core';
 import {
@@ -16,9 +17,11 @@ import {
 } from './http.js';
 import { authRoutes } from './auth.js';
 import { accountRoutes } from './account.js';
+import { siteRoutes } from './sites.js';
 
 interface Opts {
   ctx: AuthContext;
+  catalog: ProfileCatalog;
   constraints: NonNullable<RouteShorthandOptions['constraints']>;
 }
 
@@ -39,7 +42,7 @@ export async function userSummary(ctx: AuthContext, user: SessionUser) {
 }
 
 /** JSON API on app.BASE_DOMAIN under /api. */
-export const apiPlugin: FastifyPluginAsync<Opts> = async (app, { ctx, constraints }) => {
+export const apiPlugin: FastifyPluginAsync<Opts> = async (app, { ctx, catalog, constraints }) => {
   // Every route in this plugin is bound to the app host.
   app.addHook('onRoute', (route) => {
     route.constraints = { ...route.constraints, ...constraints };
@@ -88,10 +91,11 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (app, { ctx, constraint
     return { user: await userSummary(ctx, req.auth.user), pendingMfa: false };
   });
 
-  app.get('/api/health', async () => ({ status: 'ok', milestone: 'M1' }));
+  app.get('/api/health', async () => ({ status: 'ok', milestone: 'M2' }));
 
   await app.register(authRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
+  await app.register(siteRoutes, { ctx, catalog });
 
   app.all('/api/*', async () => {
     throw new ApiError(404, 'not_found');

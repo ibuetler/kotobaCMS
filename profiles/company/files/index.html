@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{site.name}}</title>
+    <meta name="description" content="{{site.description}}" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/company.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html" aria-current="page">Home</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="team.html">Team</a></li>
+          <li><a href="contact.html">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section">
+        <div class="container">
+          <p class="eyebrow">{{site.name}}</p>
+          <h1>We help organizations move forward</h1>
+          <p class="lead">{{site.description}}</p>
+          <div class="actions">
+            <a class="button" href="contact.html">Get in touch</a>
+            <a class="button secondary" href="services.html">Our services</a>
+          </div>
+        </div>
+      </section>
+      <section class="section alt" aria-labelledby="services-title">
+        <div class="container">
+          <h2 id="services-title">What we do</h2>
+          <div class="grid">
+              <div class="card">
+                <div class="icon" aria-hidden="true">C</div>
+                <h3>Consulting</h3>
+                <p class="muted">We listen first, then recommend what actually fits your situation.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">I</div>
+                <h3>Implementation</h3>
+                <p class="muted">From plan to production: we deliver and stay accountable.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">T</div>
+                <h3>Training</h3>
+                <p class="muted">We make your team confident with hands-on workshops.</p>
+              </div>
+          </div>
+        </div>
+      </section>
+      <section class="section" aria-labelledby="numbers-title">
+        <div class="container">
+          <h2 id="numbers-title" class="center">In numbers</h2>
+          <div class="grid center">
+            <div><p class="stat">15+</p><p class="muted">years of experience</p></div>
+            <div><p class="stat">200</p><p class="muted">projects delivered</p></div>
+            <div><p class="stat">98%</p><p class="muted">happy clients</p></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

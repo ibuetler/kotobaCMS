@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CV · {{site.name}}</title>
+    <meta name="description" content="Curriculum vitae" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/portfolio.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html">Work</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="cv.html" aria-current="page">CV</a></li>
+          <li><a href="contact.html">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section">
+        <div class="narrow">
+          <h1>Curriculum vitae</h1>
+          <h2>Experience</h2>
+          <ol class="timeline">
+            <li><strong>2022 – today</strong><span>Independent designer</span></li>
+            <li><strong>2018 – 2022</strong><span>Senior designer, Example Studio</span></li>
+            <li><strong>2015 – 2018</strong><span>Designer, Example Agency</span></li>
+          </ol>
+          <h2>Education</h2>
+          <ol class="timeline">
+            <li><strong>2012 – 2015</strong><span>BA in Design, Example University</span></li>
+          </ol>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -206,3 +206,87 @@ export const moderationEvents = pgTable(
   },
   (t) => [index('moderation_events_at_idx').on(t.at)],
 );
+
+// ------------------------------------------------------------------- sites (M2)
+
+export const siteStatus = pgEnum('site_status', [
+  'draft',
+  'pending_approval',
+  'pending_dns',
+  'live',
+  'suspended',
+  'deleted',
+]);
+
+/** Color palette stored with a site (see @kotoba/shared palette.ts). */
+export type SitePalette = {
+  presetId: string | null;
+  light: Record<string, string>;
+  dark: Record<string, string>;
+};
+
+export const sites = pgTable(
+  'sites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    status: siteStatus('status').notNull().default('draft'),
+    profile: text('profile').notNull(),
+    palette: jsonb('palette').$type<SitePalette>().notNull(),
+    contentLanguage: text('content_language').notNull().default('en'),
+    description: text('description'),
+    showcaseOptIn: boolean('showcase_opt_in').notNull().default(false),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [index('sites_status_idx').on(t.status)],
+);
+
+export const siteRole = pgEnum('site_role', ['owner', 'editor']);
+
+export const siteMembers = pgTable(
+  'site_members',
+  {
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: siteRole('role').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('site_members_pk').on(t.siteId, t.userId),
+    index('site_members_user_idx').on(t.userId),
+  ],
+);
+
+export const hostnameKind = pgEnum('hostname_kind', ['platform', 'custom', 'apex_redirect']);
+export const hostnameStatus = pgEnum('hostname_status', [
+  'reserved',
+  'pending_dns',
+  'active',
+  'inactive',
+]);
+
+/** Hostnames of a site (REQUIREMENT.md §3, §6.5). M2 only reserves the platform hostname. */
+export const hostnames = pgTable(
+  'hostnames',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    hostname: text('hostname').notNull().unique(),
+    kind: hostnameKind('kind').notNull(),
+    status: hostnameStatus('status').notNull().default('reserved'),
+    verificationToken: text('verification_token'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    dnsCheckedAt: timestamp('dns_checked_at', { withTimezone: true }),
+    certStatus: text('cert_status'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('hostnames_site_idx').on(t.siteId)],
+);

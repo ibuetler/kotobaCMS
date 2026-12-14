@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>{{site.name}}</title>
+    <link>index.html</link>
+    <description>{{site.description}}</description>
+    <language>{{site.lang}}</language>
+    <item>
+      <title>Welcome to {{site.name}}</title>
+      <link>posts/welcome.html</link>
+      <guid isPermaLink="false">posts/welcome.html</guid>
+      <description>Why this blog exists and what you can expect to read here.</description>
+    </item>
+    <item>
+      <title>How I write</title>
+      <link>posts/how-i-work.html</link>
+      <guid isPermaLink="false">posts/how-i-work.html</guid>
+      <description>A look at the process behind every post, from first idea to published page.</description>
+    </item>
+    <item>
+      <title>A reading list to start with</title>
+      <link>posts/reading-list.html</link>
+      <guid isPermaLink="false">posts/reading-list.html</guid>
+      <description>Five pieces that shaped how I think about this topic.</description>
+    </item>
+  </channel>
+</rss>

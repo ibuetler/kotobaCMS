@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <rect width="320" height="200" fill="{{color.bg}}"/>
+  <rect x="0" y="0" width="320" height="22" fill="{{color.surface}}"/>
+  <rect x="12" y="8" width="44" height="7" rx="3" fill="{{color.text}}"/>
+  <rect x="200" y="9" width="24" height="5" rx="2" fill="{{color.muted}}"/>
+  <rect x="232" y="9" width="24" height="5" rx="2" fill="{{color.muted}}"/>
+  <rect x="264" y="9" width="24" height="5" rx="2" fill="{{color.primary}}"/>
+  <rect x="24" y="42" width="70" height="5" rx="2" fill="{{color.primary}}"/>
+  <rect x="24" y="54" width="130" height="14" rx="2" fill="{{color.text}}"/>
+  <rect x="24" y="74" width="120" height="5" rx="2" fill="{{color.muted}}"/>
+  <rect x="24" y="84" width="100" height="5" rx="2" fill="{{color.muted}}"/>
+  <rect x="24" y="100" width="56" height="16" rx="8" fill="{{color.primary}}"/>
+  <rect x="86" y="100" width="56" height="16" rx="8" fill="none" stroke="{{color.primary}}" stroke-width="2"/>
+  <rect x="176" y="36" width="124" height="84" rx="8" fill="{{color.primary}}"/>
+  <circle cx="206" cy="66" r="16" fill="{{color.accent}}"/>
+  <rect x="24" y="136" width="84" height="52" rx="6" fill="{{color.surface}}" stroke="{{color.border}}"/>
+  <rect x="118" y="136" width="84" height="52" rx="6" fill="{{color.surface}}" stroke="{{color.border}}"/>
+  <rect x="212" y="136" width="84" height="52" rx="6" fill="{{color.surface}}" stroke="{{color.border}}"/>
+  <rect x="32" y="144" width="14" height="14" rx="3" fill="{{color.primary}}"/>
+  <rect x="126" y="144" width="14" height="14" rx="3" fill="{{color.primary}}"/>
+  <rect x="220" y="144" width="14" height="14" rx="3" fill="{{color.primary}}"/>
+</svg>

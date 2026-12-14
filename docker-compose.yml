@@ -63,6 +63,8 @@ services:
   app:
     <<: *node-service
     command: ['node', '--enable-source-maps', 'apps/app/dist/index.js']
+    volumes:
+      - kotoba-data:/data
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -92,6 +94,9 @@ services:
   site-server:
     <<: *node-service
     command: ['node', '--enable-source-maps', 'apps/site-server/dist/index.js']
+    volumes:
+      # Read-only: the site server never changes site files.
+      - kotoba-data:/data:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -111,6 +116,8 @@ services:
   worker:
     <<: *node-service
     command: ['node', '--enable-source-maps', 'apps/worker/dist/index.js']
+    volumes:
+      - kotoba-data:/data
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -143,3 +150,4 @@ networks:
 
 volumes:
   pgdata:
+  kotoba-data:

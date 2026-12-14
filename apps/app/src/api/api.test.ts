@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance, InjectOptions } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { loadConfig, MemoryMailer, totpCode, totpStep, type Database } from '@kotoba/core';
 import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
 import { buildServer } from '../server.js';
@@ -12,55 +12,7 @@ const config = loadConfig({
   PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
   DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
 });
-const APP = 'app.kotobacms.test';
-const ORIGIN = 'https://app.kotobacms.test';
-const flush = () => new Promise((r) => setTimeout(r, 0));
-
-/** Minimal cookie jar + CSRF-aware client around fastify.inject. */
-class Client {
-  jar = new Map<string, string>();
-  constructor(private app: FastifyInstance) {}
-
-  async req(
-    method: InjectOptions['method'],
-    path: string,
-    body?: unknown,
-    extra: Record<string, string> = {},
-  ) {
-    const headers: Record<string, string> = {
-      host: APP,
-      cookie: [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '),
-      ...(method !== 'GET'
-        ? { origin: ORIGIN, 'x-csrf-token': this.jar.get('__Host-kotoba_csrf') ?? '' }
-        : {}),
-      ...extra,
-    };
-    const res = await this.app.inject({
-      method,
-      url: path,
-      headers,
-      payload: body as InjectOptions['payload'],
-    });
-    for (const c of res.cookies) {
-      if (
-        c.value === '' ||
-        (c.maxAge !== undefined && c.maxAge <= 0) ||
-        (c.expires && c.expires.getTime() < Date.now())
-      ) {
-        this.jar.delete(c.name);
-      } else {
-        this.jar.set(c.name, c.value);
-      }
-    }
-    return res;
-  }
-  get = (p: string) => this.req('GET', p);
-  post = (p: string, b: unknown = {}) => this.req('POST', p, b);
-  async boot() {
-    await this.get('/api/auth/session');
-    return this;
-  }
-}
+import { Client, flush } from '../__fixtures__/client.js';
 
 describe.skipIf(!url)('auth API (integration)', () => {
   let database: Database;

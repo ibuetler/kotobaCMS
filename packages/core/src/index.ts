@@ -8,3 +8,4 @@ export * from './audit.js';
 export * from './bootstrap.js';
 export * from './mailer.js';
 export * from './auth/index.js';
+export * from './sites/index.js';

@@ -1,5 +1,5 @@
 import { t, type MessageKey } from '@kotoba/shared';
-import { PASSWORD_MIN_LENGTH } from '@kotoba/shared';
+import { PASSWORD_MIN_LENGTH, type Palette } from '@kotoba/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -75,3 +75,43 @@ export interface SessionInfo {
   user: User | null;
   pendingMfa: boolean;
 }
+
+
+export interface ProfileInfo {
+  id: string;
+  name: string;
+  description: string;
+  defaultDescription: string;
+  pages: string[];
+}
+
+export interface Catalog {
+  profiles: ProfileInfo[];
+  presets: (Palette & { id: string; name: string })[];
+  limits: { name: number; description: number };
+  baseDomain: string;
+}
+
+export type SiteStatus = 'draft' | 'pending_approval' | 'pending_dns' | 'live' | 'suspended' | 'deleted';
+export type SiteRole = 'owner' | 'editor' | 'superadmin';
+
+export interface SiteSummary {
+  id: string;
+  name: string;
+  status: SiteStatus;
+  profile: string;
+  hostname: string | null;
+  role: SiteRole;
+  updatedAt: string;
+}
+
+export interface SiteDetail extends SiteSummary {
+  palette: Palette;
+  contentLanguage: string;
+  description: string | null;
+  createdAt: string;
+}
+
+export type LabelCheck =
+  | { available: true }
+  | { available: false; reason: 'invalid' | 'reserved' | 'taken' };

@@ -28,6 +28,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
+# git versions every site workspace (history, undo, publish snapshots).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data && chown node:node /data
 WORKDIR /app
 COPY --from=prod-deps /work ./
 COPY --from=build /work/apps/app/dist apps/app/dist
@@ -35,6 +40,8 @@ COPY --from=build /work/apps/editor/dist apps/editor/dist
 COPY --from=build /work/apps/site-server/dist apps/site-server/dist
 COPY --from=build /work/apps/worker/dist apps/worker/dist
 COPY --from=build /work/packages/core/drizzle packages/core/drizzle
+COPY profiles profiles
+COPY presets presets
 USER node
 EXPOSE 3000
 CMD ["node", "--enable-source-maps", "apps/app/dist/index.js"]

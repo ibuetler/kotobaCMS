@@ -9,7 +9,9 @@ import {
   type Config,
   type Database,
   type Mailer,
+  ProfileCatalog,
 } from '@kotoba/core';
+import { presetsFile, profilesDir } from './paths.js';
 import { apiPlugin } from './api/plugin.js';
 import { healthRoutes } from './routes/health.js';
 import { landingRoutes } from './routes/landing.js';
@@ -23,6 +25,7 @@ export interface ServerDeps {
   database: Database;
   editorDist: string;
   mailer?: Mailer;
+  catalog?: ProfileCatalog;
   now?: () => Date;
   logger?: FastifyServerOptions['logger'];
 }
@@ -96,7 +99,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     log: app.log,
     now: deps.now,
   });
-  await app.register(apiPlugin, { ctx: authCtx, constraints: appHost });
+  const catalog = deps.catalog ?? new ProfileCatalog(profilesDir, presetsFile);
+  await app.register(apiPlugin, { ctx: authCtx, catalog, constraints: appHost });
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });
   await app.register(editorRoutes, { config, editorDist: deps.editorDist, constraints: appHost });
 

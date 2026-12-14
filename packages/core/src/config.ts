@@ -44,6 +44,10 @@ const envSchema = z.object({
   AI_VISION_MODEL: optionalString,
   AI_API_KEY: optionalString,
 
+  /** Site workspaces, published snapshots and media (REQUIREMENT.md §6.4). */
+  DATA_DIR: z.string().default('/data'),
+  SITES_PER_USER_LIMIT: intWithDefault(10),
+
   SMTP_HOST: optionalString,
   SMTP_PORT: intWithDefault(587),
   SMTP_USER: optionalString,

@@ -1,0 +1,14 @@
+{
+  "id": "company",
+  "name": "Company website",
+  "description": "Home, services, about, team and contact pages.",
+  "defaultDescription": "We help organizations turn ideas into results.",
+  "pages": [
+    "index.html",
+    "services.html",
+    "about.html",
+    "team.html",
+    "contact.html"
+  ],
+  "order": 3
+}

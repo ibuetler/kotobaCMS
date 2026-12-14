@@ -8,3 +8,5 @@ const repoRoot = path.resolve(here, '../../..');
 export const migrationsFolder =
   process.env.MIGRATIONS_DIR ?? path.join(repoRoot, 'packages/core/drizzle');
 export const editorDist = process.env.EDITOR_DIST ?? path.join(repoRoot, 'apps/editor/dist');
+export const profilesDir = process.env.PROFILES_DIR ?? path.join(repoRoot, 'profiles');
+export const presetsFile = process.env.PRESETS_FILE ?? path.join(repoRoot, 'presets/colors.json');

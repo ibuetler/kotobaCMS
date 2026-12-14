@@ -1,0 +1,29 @@
+/* Product landing page additions */
+.hero-grid {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+}
+.pricing .card {
+  display: flex;
+  flex-direction: column;
+}
+.pricing .card ul {
+  padding-left: 1.1rem;
+  flex: 1;
+}
+.pricing .highlight {
+  border: 2px solid var(--color-primary);
+}
+.price {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+summary {
+  cursor: pointer;
+}

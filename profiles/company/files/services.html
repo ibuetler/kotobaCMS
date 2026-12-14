@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="{{site.lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Services · {{site.name}}</title>
+    <meta name="description" content="Services offered by {{site.name}}" />
+    <link rel="stylesheet" href="assets/theme.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/company.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="index.html">{{site.name}}</a>
+        <nav class="nav" aria-label="Main">
+          <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="services.html" aria-current="page">Services</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="team.html">Team</a></li>
+          <li><a href="contact.html">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="section">
+        <div class="container">
+          <h1>Services</h1>
+          <p class="lead">Every engagement starts with a conversation about your goals.</p>
+          <div class="grid">
+              <div class="card">
+                <div class="icon" aria-hidden="true">C</div>
+                <h3>Consulting</h3>
+                <p class="muted">We listen first, then recommend what actually fits your situation.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">I</div>
+                <h3>Implementation</h3>
+                <p class="muted">From plan to production: we deliver and stay accountable.</p>
+              </div>
+              <div class="card">
+                <div class="icon" aria-hidden="true">T</div>
+                <h3>Training</h3>
+                <p class="muted">We make your team confident with hands-on workshops.</p>
+              </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>© {{year}} {{site.name}}</span>
+        <span><a href="index.html">Home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>
