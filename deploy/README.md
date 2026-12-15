@@ -120,7 +120,8 @@ Check:
 ```bash
 curl -s https://app.BASE_DOMAIN/api/health          # {"status":"ok","milestone":"M5"}
 docker compose logs worker | grep -E 'Traefik routes|thumbnails|moderation'
-cat "$TRAEFIK_DYNAMIC_DIR/kotobacms-sites.yml"        # routers: {} until a site is live
+cat "$TRAEFIK_DYNAMIC_DIR/kotobacms-sites.yml"        # comments only until a site is live
+curl -s -o /dev/null -w '%{http_code}\n' https://nosite.BASE_DOMAIN/   # 404 from the errors service
 ```
 
 Then open `https://BASE_DOMAIN/` (landing page, `/imprint`, `/privacy`, `/terms`) and
@@ -144,6 +145,12 @@ docker compose up -d --build
 ```
 
 Migrations run automatically (`migrate` service) before the other services start.
+
+While the app or site server restarts, Traefik has no router for their hosts and the
+`errors` service (plain nginx, not rebuilt with kotobaCMS) answers with a styled 503 page;
+unknown hosts under `BASE_DOMAIN` get a "site not found" page. After changing
+`packages/shared/src/error-page.ts`, regenerate its files with
+`scripts/pnpm exec tsx scripts/error-pages.ts` (a test fails until you do).
 
 ## Backups
 

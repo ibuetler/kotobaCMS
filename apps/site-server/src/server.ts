@@ -1,14 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import { constants as zlib } from 'node:zlib';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyServerOptions,
+} from 'fastify';
 import compress from '@fastify/compress';
-import { classifyHost, normalizeHost, t } from '@kotoba/shared';
+import {
+  classifyHost,
+  ERROR_PAGE_CSP,
+  errorPage,
+  errorStatus,
+  normalizeHost,
+  t,
+} from '@kotoba/shared';
 import { registerPreview } from './preview.js';
 import { liveHeaders, serveLive, type SiteLookup } from './live.js';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function notFoundPage(title: string, body: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;text-align:center"><h1>${esc(title)}</h1><p>${esc(body)}</p></body></html>`;
+function sendErrorPage(reply: FastifyReply, page: Parameters<typeof errorPage>[0]) {
+  return reply
+    .code(page.status)
+    .header('Content-Security-Policy', ERROR_PAGE_CSP)
+    .header('Cache-Control', 'no-store')
+    .type('text/html; charset=utf-8')
+    .send(errorPage(page));
 }
 
 /**
@@ -26,6 +41,8 @@ export async function buildSiteServer(opts: {
 }): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ?? false,
+    // Random request ids: error pages show one so a report can be found in the logs.
+    genReqId: () => randomUUID(),
     trustProxy: 'loopback,linklocal,uniquelocal',
   });
 
@@ -73,11 +90,17 @@ export async function buildSiteServer(opts: {
       if (outcome === 'served') return reply;
       if (outcome === 'unavailable') {
         liveHeaders(reply);
-        return reply
-          .code(503)
-          .header('Cache-Control', 'no-store')
-          .type('text/html; charset=utf-8')
-          .send(notFoundPage(t('site.unavailable.title'), t('site.unavailable.body')));
+        return sendErrorPage(reply, {
+          status: 503,
+          title: t('site.unavailable.title'),
+          body: t('site.unavailable.body'),
+          homeHref: null,
+        });
+      }
+      // A published site without this page (and without its own 404.html).
+      if (site.livePublishN !== null && site.status !== 'draft' && site.status !== 'deleted') {
+        liveHeaders(reply);
+        return sendErrorPage(reply, { status: 404 });
       }
       return reply.callNotFound();
     },
@@ -85,11 +108,26 @@ export async function buildSiteServer(opts: {
 
   app.setNotFoundHandler(async (req, reply) => {
     const kind = classifyHost(req.headers.host, opts.baseDomain);
-    const [title, body] =
-      kind === 'preview'
-        ? [t('error.notFound'), t('preview.unavailable')]
-        : [t('site.notFound.title'), t('site.notFound.body')];
-    return reply.code(404).type('text/html; charset=utf-8').send(notFoundPage(title, body));
+    if (kind === 'preview')
+      return sendErrorPage(reply, {
+        status: 404,
+        title: t('error.notFound'),
+        body: t('preview.unavailable'),
+        homeHref: null,
+      });
+    return sendErrorPage(reply, {
+      status: 404,
+      title: t('site.notFound.title'),
+      body: t('site.notFound.body'),
+      homeHref: null,
+    });
+  });
+
+  // Never Fastify's default JSON with the error message: a page with a reference only.
+  app.setErrorHandler(async (err, req, reply) => {
+    const status = errorStatus((err as { statusCode?: number }).statusCode);
+    if (status >= 500) req.log.error({ err }, 'request failed');
+    return sendErrorPage(reply, { status, reference: status >= 500 ? req.id : undefined });
   });
 
   return app;

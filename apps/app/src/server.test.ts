@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig, type Database } from '@kotoba/core';
+import { ERROR_PAGE_CSP } from '@kotoba/shared';
 import { buildServer } from './server.js';
 
 const config = loadConfig({
@@ -25,6 +26,9 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   app = await buildServer({ config, database: fakeDatabase, editorDist });
+  app.get('/boom', async () => {
+    throw new Error('secret detail at /data/sites/x');
+  });
 });
 afterAll(() => app.close());
 
@@ -85,6 +89,30 @@ describe('host routing', () => {
 
   it('does not serve the editor on the landing host', async () => {
     expect((await get('kotobacms.test', '/sites/123')).statusCode).toBe(404);
+  });
+});
+
+describe('error pages', () => {
+  it('answers unknown pages with a styled 404 page', async () => {
+    const res = await get('kotobacms.test', '/nope');
+    expect(res.statusCode).toBe(404);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('Page not found');
+    expect(res.headers['content-security-policy']).toBe(ERROR_PAGE_CSP);
+  });
+
+  it('never shows error messages or stack traces, only a reference', async () => {
+    const res = await get('kotobacms.test', '/boom');
+    expect(res.statusCode).toBe(500);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('Something went wrong');
+    expect(res.body).not.toMatch(/secret detail|\/data\/|at .*\.js|Error:/);
+    expect(res.body).toMatch(/Reference <code>[0-9a-f-]{36}<\/code>/);
+  });
+
+  it('keeps JSON errors for the API', async () => {
+    const res = await get('app.kotobacms.test', '/api/nope');
+    expect(res.headers['content-type']).toContain('application/json');
   });
 });
 

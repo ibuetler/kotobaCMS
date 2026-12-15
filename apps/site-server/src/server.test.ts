@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createPreviewToken } from '@kotoba/core';
+import { ERROR_PAGE_CSP } from '@kotoba/shared';
 import { buildSiteServer } from './server.js';
 import { injectBeforeBodyEnd, navScript } from './preview.js';
 import { safeSegments } from './files.js';
@@ -73,7 +74,8 @@ describe('site-server', () => {
     const res = await app.inject({ url: '/', headers: { host: 'mysite.kotobacms.test' } });
     expect(res.statusCode).toBe(404);
     expect(res.body).toContain('Site not found');
-    expect(res.headers['content-security-policy']).toBeUndefined();
+    // The error page's own policy, not the preview sandbox.
+    expect(res.headers['content-security-policy']).toBe(ERROR_PAGE_CSP);
   });
 
   it('does not serve previews on other hosts', async () => {
@@ -284,6 +286,12 @@ describe('live sites', () => {
     }
   });
 
+  it('gives the suspended-site page its own strict policy', async () => {
+    const res = await get('down.kotobacms.test', '/');
+    expect(res.statusCode).toBe(503);
+    expect(res.headers['content-security-policy']).toBe(ERROR_PAGE_CSP);
+  });
+
   it('shows a neutral page for suspended sites and 404 for unknown or unpublished ones', async () => {
     const down = await get('down.kotobacms.test', '/');
     expect(down.statusCode).toBe(503);
@@ -296,5 +304,25 @@ describe('live sites', () => {
     }
     // The preview host is not a site.
     expect((await get('preview.kotobacms.test', '/')).statusCode).toBe(404);
+  });
+});
+
+describe('server errors', () => {
+  it('answers with a page and a reference, never the error message', async () => {
+    const app = await buildSiteServer({
+      baseDomain: 'kotobacms.test',
+      dataDir: '/nonexistent',
+      previewTokenSecret: 'p'.repeat(32),
+      lookupSite: async () => {
+        throw new Error('connect ECONNREFUSED postgres:5432');
+      },
+    });
+    const res = await app.inject({ url: '/', headers: { host: 'shop.kotobacms.test' } });
+    expect(res.statusCode).toBe(500);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('Something went wrong');
+    expect(res.body).not.toMatch(/ECONNREFUSED|postgres|Error:/);
+    expect(res.body).toMatch(/Reference <code>[0-9a-f-]{36}<\/code>/);
+    await app.close();
   });
 });

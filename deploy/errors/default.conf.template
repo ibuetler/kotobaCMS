@@ -1,0 +1,38 @@
+# Static error pages for Traefik (docker-compose.yml, service "errors").
+# The lowest-priority catch-all router sends every request no other router takes
+# here: while app or site server are restarting their routers vanish, so platform
+# hosts get the 503 page; any other host under BASE_DOMAIN has no site (404).
+# /<status>.html also serves each page directly (e.g. for an errors middleware).
+map $host $kotoba_platform_host {
+    default 0;
+    "${BASE_DOMAIN}" 1;
+    "app.${BASE_DOMAIN}" 1;
+    "forms.${BASE_DOMAIN}" 1;
+    "preview.${BASE_DOMAIN}" 1;
+}
+
+server {
+    listen 8080 default_server;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    charset utf-8;
+
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+    add_header X-Robots-Tag "noindex" always;
+
+    error_page 404 /site-not-found.html;
+    error_page 503 /503.html;
+
+    location ~ "^/([0-9]{3}|site-not-found)\.html$" {
+        try_files $uri /500.html;
+    }
+
+    location / {
+        if ($kotoba_platform_host) {
+            return 503;
+        }
+        return 404;
+    }
+}

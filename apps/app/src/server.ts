@@ -1,4 +1,9 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyServerOptions,
+} from 'fastify';
 import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
@@ -26,7 +31,7 @@ import { landingRoutes } from './routes/landing.js';
 import { setupRoutes } from './routes/setup.js';
 import { editorRoutes } from './routes/editor.js';
 import { platformCss } from './routes/assets.js';
-import { page, html, tx } from './html.js';
+import { errorPage, errorStatus, ERROR_PAGE_CSP } from '@kotoba/shared';
 
 export interface ServerDeps {
   config: Config;
@@ -59,6 +64,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: deps.logger ?? false,
     // Only Traefik (on a private Docker network) may set X-Forwarded-*.
+    // Random request ids: error pages show one so a report can be found in the logs.
+    genReqId: () => randomUUID(),
     trustProxy: 'loopback,linklocal,uniquelocal',
     bodyLimit: 1024 * 1024,
     disableRequestLogging: false,
@@ -154,26 +161,21 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });
   await app.register(editorRoutes, { config, editorDist: deps.editorDist, constraints: appHost });
 
-  app.setNotFoundHandler(async (_request, reply) =>
+  // Pages outside /api: a styled HTML page, never an error message or stack trace.
+  const sendErrorPage = (reply: FastifyReply, status: number, reference?: string) =>
     reply
-      .code(404)
+      .code(status)
+      .header('Content-Security-Policy', ERROR_PAGE_CSP)
+      .header('Cache-Control', 'no-store')
       .type('text/html; charset=utf-8')
-      .send(
-        page({
-          title: tx('error.notFound'),
-          body: html`<main class="narrow"><h1>${tx('error.notFound')}</h1></main>`,
-        }),
-      ),
-  );
+      .send(errorPage({ status, reference }));
+
+  app.setNotFoundHandler(async (_request, reply) => sendErrorPage(reply, 404));
 
   app.setErrorHandler(async (err, request, reply) => {
-    const error = err as Error & { statusCode?: number };
-    const status = error.statusCode && error.statusCode >= 400 ? error.statusCode : 500;
-    if (status >= 500) request.log.error({ err: error }, 'request failed');
-    return reply
-      .code(status)
-      .type('application/json')
-      .send({ error: status >= 500 ? 'Internal Server Error' : error.message });
+    const status = errorStatus((err as { statusCode?: number }).statusCode);
+    if (status >= 500) request.log.error({ err }, 'request failed');
+    return sendErrorPage(reply, status, status >= 500 ? request.id : undefined);
   });
 
   return app;

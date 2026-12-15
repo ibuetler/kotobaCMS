@@ -140,6 +140,49 @@ services:
       - internal
       - egress
 
+  # Styled error pages when app or site server cannot answer (deploy/errors). A plain
+  # nginx image that a rebuild of kotobaCMS does not recreate, so it stays up while
+  # the app restarts. It holds no data and reaches nothing.
+  errors:
+    image: nginx:1-alpine
+    restart: unless-stopped
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?set BASE_DOMAIN in .env}
+    volumes:
+      - ./deploy/errors/html:/usr/share/nginx/html:ro
+      - ./deploy/errors/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/500.html']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+    networks:
+      - transit
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: ${TRAEFIK_NETWORK:-transit}
+      traefik.http.services.kotoba-errorpages.loadbalancer.server.port: '8080'
+      # Lowest priority: any host under BASE_DOMAIN that no other router takes.
+      # Traefik drops a container's routers while it is starting, unhealthy or being
+      # recreated, so app and preview hosts land here then and get the 503 page.
+      # Deliberately no errors middleware on the other routers: a router whose
+      # middleware is missing stops working, which would tie the app to this container.
+      traefik.http.routers.kotoba-fallback.rule: HostRegexp(`^(.+\.)?${BASE_DOMAIN}$$`)
+      traefik.http.routers.kotoba-fallback.priority: '1'
+      traefik.http.routers.kotoba-fallback.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.kotoba-fallback.tls: 'true'
+      traefik.http.routers.kotoba-fallback.service: kotoba-errorpages
+
   # Local mail capture: `docker compose --profile dev up -d`, UI on http://127.0.0.1:8026
   mailpit:
     image: axllent/mailpit:latest
