@@ -1,0 +1,1 @@
+ALTER TABLE "banned_words" ADD COLUMN "builtin" boolean DEFAULT false NOT NULL;

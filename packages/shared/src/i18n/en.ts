@@ -344,7 +344,27 @@ export const en = {
   'admin.wordAdd': 'Add',
   'admin.wordActive': 'Active',
   'admin.wordDelete': 'Delete {term}',
-  'admin.wordsEmpty': 'No banned words yet.',
+  'admin.wordsEmpty': 'You have not added any words of your own.',
+  'admin.builtin.title': 'Built-in list',
+  'admin.builtin.intro':
+    'Shipped with kotobaCMS and updated with each release. It blocks usernames, site names, AI prompts and publishing that contain these words. Turn whole categories or single words off; they stay off after updates.',
+  'admin.builtin.missing':
+    'The built-in list is added when the migrate service runs (on the next deploy).',
+  'admin.builtin.on': 'On',
+  'admin.builtin.off': 'Off',
+  'admin.builtin.count': '{on} of {total} words on — show words',
+  'admin.builtin.child-abuse': 'Child sexual abuse',
+  'admin.builtin.child-abuse.hint':
+    'Terms for child sexual abuse material in English, German, French, Italian and Spanish.',
+  'admin.builtin.extremism': 'Nazi and extremist slogans',
+  'admin.builtin.extremism.hint':
+    'Slogans that are prosecuted in Switzerland, Germany and Austria.',
+  'admin.builtin.hate': 'Slurs',
+  'admin.builtin.hate.hint': 'Racist, antisemitic and homophobic slurs, as whole words only.',
+  'admin.builtin.scam': 'Phishing and scam lures',
+  'admin.builtin.scam.hint':
+    'Off at first: security and awareness posts quote these phrases. Turn on if the platform is abused for phishing.',
+  'admin.own.title': 'Your own words',
   'admin.wordsHint':
     'Matching ignores case, accents and common letter substitutions (4 → a, 3 → e, …).',
   'account.title': 'Account',
@@ -428,6 +448,7 @@ export const en = {
   'apiError.superadmin_2fa_required':
     'Set up a second factor on your account to use the admin console.',
   'apiError.banned_word_exists': 'This word is already on the list.',
+  'apiError.banned_word_builtin': 'Built-in words can only be turned on or off.',
   'apiError.media_not_reviewable': 'This image was already reviewed.',
   'apiError.cannot_suspend_superadmin': 'A superadmin cannot be suspended.',
   'apiError.publish_banned':

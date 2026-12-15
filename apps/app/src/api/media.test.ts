@@ -14,6 +14,7 @@ import {
   MemoryMailer,
   schema,
   siteRepoDir,
+  syncBuiltinBannedWords,
   totpCode,
   totpStep,
   type Database,
@@ -234,6 +235,52 @@ describe.skipIf(!url)('media and admin API (integration)', () => {
     });
     await enrollTotp(root);
     expect((await root.get('/api/admin/banned-words')).statusCode).toBe(200);
+  });
+
+  it('lets superadmins switch built-in words but not edit or delete them', async () => {
+    await syncBuiltinBannedWords(database.db);
+    const root = await superadmin();
+    await enrollTotp(root);
+    const words = (await root.get('/api/admin/banned-words')).json().words as {
+      id: string;
+      term: string;
+      category: string;
+      active: boolean;
+      builtin: boolean;
+    }[];
+    const loli = words.find((w) => w.term === 'lolicon')!;
+    expect(loli).toMatchObject({ builtin: true, active: true, category: 'child-abuse' });
+    expect(
+      (
+        await root.req('PATCH', `/api/admin/banned-words/${loli.id}`, { match: 'substring' })
+      ).json(),
+    ).toEqual({ error: 'banned_word_builtin' });
+    expect((await root.req('DELETE', `/api/admin/banned-words/${loli.id}`)).json()).toEqual({
+      error: 'banned_word_builtin',
+    });
+    expect(
+      (await root.req('PATCH', `/api/admin/banned-words/${loli.id}`, { active: false })).statusCode,
+    ).toBe(200);
+
+    const scamOn = await root.post('/api/admin/banned-words/category', {
+      category: 'scam',
+      active: true,
+    });
+    expect(scamOn.json().updated).toBeGreaterThan(0);
+    const after = (await root.get('/api/admin/banned-words')).json().words as typeof words;
+    expect(after.filter((w) => w.category === 'scam').every((w) => w.active)).toBe(true);
+    expect(after.find((w) => w.term === 'lolicon')!.active).toBe(false);
+    expect(
+      (await root.post('/api/admin/banned-words/category', { category: 'mine', active: true }))
+        .statusCode,
+    ).toBe(400);
+
+    const { c, id } = await withSite('alice');
+    expect(
+      (
+        await c.post(`/api/sites/${id}/runs`, { prompt: 'Write: enter your seed phrase here' })
+      ).json(),
+    ).toEqual({ error: 'prompt_banned' });
   });
 
   it('manages banned words and shows hits in the moderation queue', async () => {

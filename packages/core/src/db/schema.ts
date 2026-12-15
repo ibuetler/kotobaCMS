@@ -185,6 +185,8 @@ export const bannedWords = pgTable(
     match: bannedWordMatch('match').notNull().default('word'),
     category: text('category'),
     active: boolean('active').notNull().default(true),
+    /** From the list shipped with kotobaCMS (synced on deploy); can be turned off, not deleted. */
+    builtin: boolean('builtin').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('banned_words_term_lower_idx').on(sql`lower(${t.term})`)],

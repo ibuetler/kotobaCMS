@@ -1,4 +1,4 @@
-import { createDatabase, runMigrations } from '@kotoba/core';
+import { createDatabase, runMigrations, syncBuiltinBannedWords } from '@kotoba/core';
 import { migrationsFolder } from './paths.js';
 
 /** One-off migration runner, used by the `migrate` compose service. */
@@ -9,6 +9,8 @@ async function main() {
   try {
     await runMigrations(database, migrationsFolder);
     console.log(`migrations applied from ${migrationsFolder}`);
+    const banned = await syncBuiltinBannedWords(database.db);
+    console.log(`built-in banned words: ${banned.added} added, ${banned.removed} removed`);
   } finally {
     await database.close();
   }

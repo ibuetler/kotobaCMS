@@ -1,5 +1,6 @@
 export * from './accounts.js';
 export * from './banned.js';
+export * from './banned-list.js';
 export * from './context.js';
 export * from './emails.js';
 export * from './policy.js';

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api } from '../api';
@@ -28,6 +28,68 @@ interface BannedWord {
   match: 'word' | 'substring';
   category: string | null;
   active: boolean;
+  builtin: boolean;
+}
+
+/** Categories of the list shipped with kotobaCMS, in display order. */
+const BUILTIN_CATEGORIES = ['child-abuse', 'extremism', 'hate', 'scam'] as const;
+
+function BuiltinCategory({
+  category,
+  words,
+  change,
+  setCategory,
+}: {
+  category: (typeof BUILTIN_CATEGORIES)[number];
+  words: BannedWord[];
+  change: (id: string, body: Record<string, unknown>) => Promise<void>;
+  setCategory: (category: string, active: boolean) => Promise<void>;
+}) {
+  const on = words.filter((w) => w.active).length;
+  const state = on === 0 ? 'off' : on === words.length ? 'on' : 'some';
+  const toggleId = useId();
+  return (
+    <li className={`card word-category ${state}`}>
+      <div className="word-category-head">
+        <div>
+          <h3>{t(`admin.builtin.${category}` as MessageKey)}</h3>
+          <p className="muted small">{t(`admin.builtin.${category}.hint` as MessageKey)}</p>
+        </div>
+        <label className="switch" htmlFor={toggleId}>
+          <input
+            id={toggleId}
+            type="checkbox"
+            role="switch"
+            checked={state !== 'off'}
+            ref={(el) => {
+              if (el) el.indeterminate = state === 'some';
+            }}
+            onChange={(e) => void setCategory(category, e.target.checked)}
+          />
+          <span>{t(state === 'off' ? 'admin.builtin.off' : 'admin.builtin.on')}</span>
+        </label>
+      </div>
+      <details>
+        <summary>
+          {t('admin.builtin.count', { on: String(on), total: String(words.length) })}
+        </summary>
+        <ul className="word-chips">
+          {words.map((w) => (
+            <li key={w.id}>
+              <label className={w.active ? 'on' : ''}>
+                <input
+                  type="checkbox"
+                  checked={w.active}
+                  onChange={(e) => void change(w.id, { active: e.target.checked })}
+                />
+                {w.term}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
 }
 
 const kindLabel = (kind: string) => {
@@ -265,10 +327,39 @@ function Words() {
     api(`/api/admin/banned-words/${id}`, method === 'DELETE' ? undefined : body, method)
       .then(reload)
       .catch((err: unknown) => setError(errorText(err)));
+  const setBuiltinCategory = (category: string, active: boolean) =>
+    api('/api/admin/banned-words/category', { category, active })
+      .then(reload)
+      .catch((err: unknown) => setError(errorText(err)));
+
+  const builtin = words?.filter((w) => w.builtin) ?? [];
+  const own = words?.filter((w) => !w.builtin) ?? null;
 
   return (
     <section>
       <p className="hint">{t('admin.wordsHint')}</p>
+      {error && <Notice kind="error">{error}</Notice>}
+      <h2 className="words-heading">{t('admin.builtin.title')}</h2>
+      <p className="muted">{t('admin.builtin.intro')}</p>
+      {words && builtin.length === 0 && <p className="hint">{t('admin.builtin.missing')}</p>}
+      {builtin.length > 0 && (
+        <ul className="word-categories">
+          {BUILTIN_CATEGORIES.map((c) => {
+            const list = builtin.filter((w) => w.category === c);
+            return list.length ? (
+              <BuiltinCategory
+                key={c}
+                category={c}
+                words={list}
+                change={change}
+                setCategory={setBuiltinCategory}
+              />
+            ) : null;
+          })}
+        </ul>
+      )}
+
+      <h2 className="words-heading">{t('admin.own.title')}</h2>
       <form className="word-form row wrap" onSubmit={add}>
         <label>
           {t('admin.wordTerm')}
@@ -289,9 +380,8 @@ function Words() {
           {t('admin.wordAdd')}
         </button>
       </form>
-      {error && <Notice kind="error">{error}</Notice>}
-      {words?.length === 0 && <p className="hint">{t('admin.wordsEmpty')}</p>}
-      {words && words.length > 0 && (
+      {own?.length === 0 && <p className="hint">{t('admin.wordsEmpty')}</p>}
+      {own && own.length > 0 && (
         <table className="words">
           <thead>
             <tr>
@@ -303,7 +393,7 @@ function Words() {
             </tr>
           </thead>
           <tbody>
-            {words.map((w) => (
+            {own.map((w) => (
               <tr key={w.id}>
                 <td>{w.term}</td>
                 <td>

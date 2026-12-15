@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   approveMedia,
   audit,
+  BUILTIN_BANNED_CATEGORIES,
   MEDIA_ID_RE,
   readMediaVariant,
   rejectMedia,
@@ -314,6 +315,7 @@ export const adminRoutes: FastifyPluginAsync<{ ctx: AuthContext; agent: AgentSer
         match: w.match,
         category: w.category,
         active: w.active,
+        builtin: w.builtin,
         createdAt: w.createdAt.toISOString(),
       })),
     };
@@ -341,10 +343,42 @@ export const adminRoutes: FastifyPluginAsync<{ ctx: AuthContext; agent: AgentSer
     }
   });
 
+  // Switches a whole built-in category on or off.
+  app.post('/api/admin/banned-words/category', async (req) => {
+    const { user } = await requireSuperadmin(ctx, req);
+    const body = parseBody(
+      z.object({ category: z.enum(BUILTIN_BANNED_CATEGORIES), active: z.boolean() }).strict(),
+      req.body,
+    );
+    const rows = await ctx.db
+      .update(bannedWords)
+      .set({ active: body.active })
+      .where(and(eq(bannedWords.builtin, true), eq(bannedWords.category, body.category)))
+      .returning({ id: bannedWords.id });
+    await audit(ctx.db, {
+      action: 'banned_word.category',
+      actorUserId: user.id,
+      targetType: 'banned_word',
+      targetId: body.category,
+      ip: meta(req).ip,
+      details: { ...body, count: rows.length },
+    });
+    return { updated: rows.length };
+  });
+
   app.patch<{ Params: { id: string } }>('/api/admin/banned-words/:id', async (req) => {
     const { user } = await requireSuperadmin(ctx, req);
     if (!MEDIA_ID_RE.test(req.params.id)) throw new ApiError(404, 'not_found');
     const body = parseBody(wordPatchSchema, req.body);
+    const [current] = await ctx.db
+      .select({ builtin: bannedWords.builtin })
+      .from(bannedWords)
+      .where(eq(bannedWords.id, req.params.id))
+      .limit(1);
+    if (!current) throw new ApiError(404, 'not_found');
+    // Built-in terms are tuned for few false hits: they can only be switched on or off.
+    if (current.builtin && (body.match !== undefined || body.category !== undefined))
+      throw new ApiError(400, 'banned_word_builtin');
     const [row] = await ctx.db
       .update(bannedWords)
       .set(body)
@@ -365,6 +399,14 @@ export const adminRoutes: FastifyPluginAsync<{ ctx: AuthContext; agent: AgentSer
   app.delete<{ Params: { id: string } }>('/api/admin/banned-words/:id', async (req) => {
     const { user } = await requireSuperadmin(ctx, req);
     if (!MEDIA_ID_RE.test(req.params.id)) throw new ApiError(404, 'not_found');
+    const [current] = await ctx.db
+      .select({ builtin: bannedWords.builtin })
+      .from(bannedWords)
+      .where(eq(bannedWords.id, req.params.id))
+      .limit(1);
+    if (!current) throw new ApiError(404, 'not_found');
+    // The next deploy would bring a deleted built-in term back: turn it off instead.
+    if (current.builtin) throw new ApiError(400, 'banned_word_builtin');
     const [row] = await ctx.db
       .delete(bannedWords)
       .where(eq(bannedWords.id, req.params.id))

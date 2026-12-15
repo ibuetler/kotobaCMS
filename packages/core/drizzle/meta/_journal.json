@@ -50,6 +50,13 @@
       "when": 1797350286086,
       "tag": "0006_feature_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797355782386,
+      "tag": "0007_banned_words_builtin",
+      "breakpoints": true
     }
   ]
 }
