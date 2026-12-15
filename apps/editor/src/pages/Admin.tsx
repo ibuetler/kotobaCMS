@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api } from '../api';
 import { Notice, errorText, formatDate } from '../ui';
@@ -342,9 +342,16 @@ function Words() {
   );
 }
 
+const TABS = ['queue', 'publishing', 'words'] as const;
+type Tab = (typeof TABS)[number];
+
 /** Superadmin console: moderation, publishing, banned words (REQUIREMENT.md ADM-4/5, MOD-5). */
 export function Admin() {
-  const [tab, setTab] = useState<'queue' | 'publishing' | 'words'>('queue');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = params.get('tab');
+    return TABS.find((k) => k === asked) ?? 'queue';
+  });
   const [blocked, setBlocked] = useState<string | null>(null);
 
   // One probe so a missing second factor shows a clear message instead of errors.
@@ -364,7 +371,7 @@ export function Admin() {
       ) : (
         <>
           <div className="segmented" role="tablist">
-            {(['queue', 'publishing', 'words'] as const).map((k) => (
+            {TABS.map((k) => (
               <button
                 key={k}
                 type="button"

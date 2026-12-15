@@ -168,9 +168,16 @@ describe.skipIf(!url)('publishing (integration)', () => {
     const { c, id } = await withSite();
     const root = await superadmin();
 
+    mailer.sent.length = 0;
     const res = await c.post(`/api/sites/${id}/publish`, { showcaseOptIn: true });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ n: 1, status: 'pending_approval' });
+    // Superadmins hear about it; the owner does not.
+    const ask = mailer.last('zoe@example.com')!;
+    expect(ask.subject).toContain('Approval needed');
+    expect(ask.text).toContain(`Address: ${HOST}`);
+    expect(ask.text).toContain('/admin?tab=publishing');
+    expect(mailer.last('alice@example.com')).toBeUndefined();
     expect((await site(id)).status).toBe('pending_approval');
     expect((await host(id)).status).toBe('pending_dns');
     expect(existsSync(path.join(snapshotDir(dataDir, id, 1), 'index.html'))).toBe(true);

@@ -271,9 +271,43 @@ export async function requestPublish(
   if (result.ok) {
     await refreshSiteStatus(deps, siteId);
     if (result.status === 'published') await deps.jobs.send(JOBS.thumbnail, { siteId });
-    else await deps.jobs.send(JOBS.dnsCheck, {});
+    else {
+      await deps.jobs.send(JOBS.dnsCheck, {});
+      await mailApprovers(deps, siteId, user.username);
+    }
   }
   return result;
+}
+
+/** Tells every active superadmin that a publish waits for approval (MOD-5). */
+async function mailApprovers(deps: PublishDeps, siteId: string, requestedBy: string) {
+  const [site] = await deps.db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  if (!site) return;
+  const host = await primaryHostname(deps.db, siteId);
+  const admins = await deps.db
+    .select({ email: users.email, username: users.username })
+    .from(users)
+    .where(and(eq(users.isSuperadmin, true), eq(users.status, 'active')));
+  const p = {
+    siteName: site.name,
+    hostname: host?.hostname ?? null,
+    requestedBy,
+    reReview: !!site.approvedAt && site.reReview,
+  };
+  for (const a of admins) {
+    try {
+      await deps.mailer.send(
+        emails.approvalRequested(
+          a.email,
+          a.username,
+          p,
+          `${deps.config.appOrigin}/admin?tab=publishing`,
+        ),
+      );
+    } catch (err) {
+      deps.log.error({ err, siteId }, 'approval request email failed');
+    }
+  }
 }
 
 /** Superadmin approval of a pending publish (PUB-3, PUB-4, MOD-5). */

@@ -67,6 +67,25 @@ export const emails = {
       'If this was not you, reset your password and review your active sessions in the account settings.',
     ]),
 
+  approvalRequested: (
+    to: string,
+    username: string,
+    p: { siteName: string; hostname: string | null; requestedBy: string; reReview: boolean },
+    url: string,
+  ) =>
+    build(
+      to,
+      `Approval needed: "${p.siteName}"`,
+      [
+        `Hi ${username},`,
+        p.reReview
+          ? `${p.requestedBy} published "${p.siteName}", which is under re-review. The publish waits for your approval.`
+          : `${p.requestedBy} asked to publish "${p.siteName}" for the first time. It waits for your approval.`,
+        ...(p.hostname ? [`Address: ${p.hostname}`] : []),
+      ],
+      { url, label: 'Review in the admin console' },
+    ),
+
   publishApproved: (to: string, username: string, siteName: string, url: string) =>
     build(
       to,
