@@ -1410,8 +1410,69 @@ h2 {
   font-size: 0.85rem;
 }
 
-.chat-request-link {
-  display: block;
+.chat-request-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   margin-top: 0.35rem;
+}
+.chat-request-link {
   font-size: 0.8rem;
+}
+
+/* Pop-up dialogs (native <dialog>). */
+.dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: 0 24px 60px #0006;
+}
+.dialog::backdrop {
+  background: #050914b3;
+  backdrop-filter: blur(2px);
+}
+.dialog h2 {
+  margin: 0 0 0.5rem;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.request-sent {
+  text-align: center;
+}
+.request-sent .dialog-actions {
+  justify-content: center;
+}
+.request-sent-icon {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: 0 auto 0.85rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  animation: request-sent-pop 0.35s ease-out;
+}
+.request-sent-title {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+@keyframes request-sent-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .request-sent-icon {
+    animation: none;
+  }
 }

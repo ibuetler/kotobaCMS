@@ -429,12 +429,17 @@ export function ChatPanel({
           <div className="row prompt-actions">
             <small id="prompt-hint" className="hint">
               {t('editor.promptHint')} {t('editor.attachHint')}
-              <Link
-                className="chat-request-link"
-                to={`/requests?site=${encodeURIComponent(siteId)}`}
-              >
-                {t('editor.requestFeature')}
-              </Link>
+              <span className="chat-request-links">
+                <Link
+                  className="chat-request-link"
+                  to={`/requests?site=${encodeURIComponent(siteId)}`}
+                >
+                  {t('editor.requestFeature')}
+                </Link>
+                <Link className="chat-request-link" to="/requests#mine">
+                  {t('editor.myRequests')}
+                </Link>
+              </span>
             </small>
             <button
               type="button"

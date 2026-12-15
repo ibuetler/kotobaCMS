@@ -1,9 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { api, type FeatureRequest, type SiteDetail } from '../api';
 import type { RequestPrefill } from '../editor/ChatPanel';
 import { Button, Field, Notice, errorText, formatDate } from '../ui';
+import { RequestSentDialog, useRequestSent, type RequestSentState } from '../requestSent';
 
 export function RequestStatus({ status }: { status: FeatureRequest['status'] }) {
   return (
@@ -19,11 +20,13 @@ export function Requests() {
   const siteId = params.get('site');
   const [site, setSite] = useState<string | null>(null);
   // Opened with "Request this feature" under an AI reply: start from the chat.
-  const prefill = (useLocation().state as { prefill?: RequestPrefill } | null)?.prefill;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const prefill = (location.state as { prefill?: RequestPrefill } | null)?.prefill;
+  const [justSent, dismissSent] = useRequestSent();
   const [title, setTitle] = useState(prefill?.title ?? '');
   const [body, setBody] = useState(prefill?.body ?? '');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<FeatureRequest[] | null>(null);
   const bodyId = useId();
@@ -36,6 +39,11 @@ export function Requests() {
   useEffect(() => {
     void load();
   }, []);
+
+  // `/requests#mine` (from the menus and the pop-up) jumps to the list once it is there.
+  useEffect(() => {
+    if (location.hash === '#mine' && mine) document.getElementById('mine')?.scrollIntoView();
+  }, [location.hash, mine]);
 
   useEffect(() => {
     if (!siteId) return;
@@ -54,9 +62,18 @@ export function Requests() {
         body,
         ...(siteId && site ? { siteId } : {}),
       });
-      setSent(true);
+      const state: RequestSentState = { requestSent: title.trim() };
+      // From the editor: straight back to it; the pop-up shows there.
+      if (siteId && site) {
+        void navigate(`/sites/${encodeURIComponent(siteId)}`, { state });
+        return;
+      }
       setTitle('');
       setBody('');
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state },
+      );
       await load();
     } catch (err) {
       setError(errorText(err));
@@ -72,18 +89,14 @@ export function Requests() {
 
       <section className="card request-form">
         <h2>{t('requests.newTitle')}</h2>
-        {sent && <Notice kind="success">{t('requests.sent')}</Notice>}
-        {prefill && !sent && <Notice kind="info">{t('requests.prefilled')}</Notice>}
+        {prefill && <Notice kind="info">{t('requests.prefilled')}</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <form onSubmit={(e) => void submit(e)}>
           <Field
             label={t('requests.field.title')}
             hint={t('requests.field.titleHint')}
             value={title}
-            onChange={(v) => {
-              setTitle(v);
-              setSent(false);
-            }}
+            onChange={setTitle}
             minLength={3}
             maxLength={120}
           />
@@ -110,7 +123,11 @@ export function Requests() {
         </form>
       </section>
 
-      <h2>{t('requests.mine')}</h2>
+      {justSent && (
+        <RequestSentDialog title={justSent} closeLabel={t('common.close')} onClose={dismissSent} />
+      )}
+
+      <h2 id="mine">{t('requests.mine')}</h2>
       {!mine && !error && <p className="muted">{t('common.loading')}</p>}
       {mine && mine.length === 0 && <p className="muted">{t('requests.none')}</p>}
       {mine && mine.length > 0 && (

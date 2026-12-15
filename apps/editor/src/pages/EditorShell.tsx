@@ -14,6 +14,7 @@ import { Notice, errorText } from '../ui';
 import { normalizePath, previewSrc } from '../siteUtils';
 import { useSiteEvents } from '../editor/events';
 import { ChatPanel } from '../editor/ChatPanel';
+import { RequestSentDialog, useRequestSent } from '../requestSent';
 import { HistoryPanel } from '../editor/HistoryPanel';
 import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
@@ -41,6 +42,7 @@ function initialChatWidth(): number {
  * itself after every change and keeps its scroll position (ED-3).
  */
 export function EditorShell() {
+  const [requestSent, dismissRequestSent] = useRequestSent();
   const { siteId = '' } = useParams();
   const [site, setSite] = useState<SiteDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -227,6 +229,13 @@ export function EditorShell() {
       className={`split ${dragging ? 'dragging' : ''}`}
       style={{ gridTemplateColumns: `minmax(0, 1fr) auto ${chatWidth}px` }}
     >
+      {requestSent && (
+        <RequestSentDialog
+          title={requestSent}
+          closeLabel={t('requests.sentDialog.back')}
+          onClose={dismissRequestSent}
+        />
+      )}
       <section className="preview-pane" aria-label={t('editor.preview')}>
         <div className="preview-toolbar">
           <Link to="/" className="muted" title={t('editor.back')}>

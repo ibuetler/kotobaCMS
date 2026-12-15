@@ -181,6 +181,7 @@ export function Header() {
             <Link to="/requests" aria-current={here('/requests')}>
               {t('nav.requestFeature')}
             </Link>
+            <Link to="/requests#mine">{t('nav.myRequests')}</Link>
           </div>
           <button
             type="button"
