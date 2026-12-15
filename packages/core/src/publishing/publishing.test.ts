@@ -175,6 +175,12 @@ describe('snapshots', () => {
     expect(await writeFileAtomic(file, 'b')).toBe(true);
     expect(await readFile(file, 'utf8')).toBe('b');
   });
+
+  it('survives concurrent writes to the same file', async () => {
+    const file = path.join(dir, 'conf', 'concurrent.yml');
+    await Promise.all([writeFileAtomic(file, 'x'), writeFileAtomic(file, 'y')]);
+    expect(['x', 'y']).toContain(await readFile(file, 'utf8'));
+  });
 });
 
 describe('certRetryDelay', () => {

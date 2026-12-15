@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SiteEvent } from '../api';
 
-const EVENT_TYPES: SiteEvent['type'][] = [
-  'ready',
-  'run.started',
-  'run.text',
-  'run.activity',
-  'run.finished',
-  'chat.message',
-  'history.changed',
-];
+// EventSource delivers named events only to listeners registered by name. A record
+// keyed by every SiteEvent type makes TypeScript flag a type missing here.
+const EVENT_TYPES = Object.keys({
+  ready: true,
+  'run.started': true,
+  'run.text': true,
+  'run.activity': true,
+  'run.finished': true,
+  'chat.message': true,
+  'history.changed': true,
+  'media.changed': true,
+  'site.changed': true,
+} satisfies Record<SiteEvent['type'], true>);
 
 export type Subscribe = (fn: (event: SiteEvent) => void) => () => void;
 
