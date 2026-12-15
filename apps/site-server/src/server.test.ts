@@ -254,9 +254,13 @@ describe('live sites', () => {
     const etag = res.headers.etag as string;
     expect((await get('shop.kotobacms.test', '/', { 'if-none-match': etag })).statusCode).toBe(304);
     expect((await get('shop.kotobacms.test', '/about')).body).toContain('About');
-    expect((await get('shop.kotobacms.test', '/style.css')).headers['cache-control']).toBe(
-      'public, max-age=3600',
-    );
+    // Stylesheets keep their name across publishes: always revalidated, cheaply.
+    const css = await get('shop.kotobacms.test', '/style.css');
+    expect(css.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+    const cssTag = css.headers.etag as string;
+    expect(
+      (await get('shop.kotobacms.test', '/style.css', { 'if-none-match': cssTag })).statusCode,
+    ).toBe(304);
   });
 
   it('compresses text responses', async () => {

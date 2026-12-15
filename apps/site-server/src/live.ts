@@ -15,6 +15,7 @@ export interface LiveSite {
 export type SiteLookup = (hostname: string) => Promise<LiveSite | null>;
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
+const REVALIDATE = 'public, max-age=0, must-revalidate';
 
 /** Security headers for static sites (PUB-6); CSP beyond framing is left to the site. */
 export function liveHeaders(reply: FastifyReply): void {
@@ -23,10 +24,13 @@ export function liveHeaders(reply: FastifyReply): void {
   reply.header('Content-Security-Policy', "frame-ancestors 'self'");
 }
 
-function cacheControl(type: string, isMedia: boolean): string {
-  if (isMedia) return IMMUTABLE;
-  if (type.startsWith('text/html')) return 'public, max-age=0, must-revalidate';
-  return 'public, max-age=3600';
+/**
+ * Media variants are content-addressed and never change. Everything else keeps its
+ * name across publishes (assets/site.css), so browsers must revalidate every time:
+ * otherwise a new page is shown with last hour's stylesheet. ETags keep that a 304.
+ */
+function cacheControl(isMedia: boolean): string {
+  return isMedia ? IMMUTABLE : REVALIDATE;
 }
 
 export type LiveOutcome = 'served' | 'not_found' | 'unavailable';
@@ -88,7 +92,7 @@ export async function serveLive(
   const info = await stat(file);
   const etag = `W/"${size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
   liveHeaders(reply);
-  reply.header('Cache-Control', status === 404 ? 'no-cache' : cacheControl(type, isMedia));
+  reply.header('Cache-Control', status === 404 ? 'no-cache' : cacheControl(isMedia));
   if (status === 200) {
     reply.header('ETag', etag);
     reply.header('Last-Modified', info.mtime.toUTCString());

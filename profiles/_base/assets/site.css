@@ -10,6 +10,7 @@
   --radius: 0.75rem;
   --space: clamp(1rem, 3vw, 1.5rem);
   --width: 72rem;
+  --measure: 44rem;
 }
 html {
   -webkit-text-size-adjust: 100%;
@@ -76,8 +77,17 @@ p {
   width: min(var(--width), 100% - 2 * var(--space));
   margin-inline: auto;
 }
+/* Text column: as wide as .container, so it starts at the header's left edge,
+   with lines kept to a readable length. Centered sections center it instead. */
 .narrow {
-  width: min(44rem, 100% - 2 * var(--space));
+  width: min(var(--width), 100% - 2 * var(--space));
+  margin-inline: auto;
+}
+.narrow > * {
+  max-width: var(--measure);
+}
+.center > .narrow > *,
+.narrow.centered > * {
   margin-inline: auto;
 }
 
