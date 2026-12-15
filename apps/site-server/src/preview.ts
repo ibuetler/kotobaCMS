@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { siteRepoDir, verifyPreviewToken } from '@kotoba/core';
+import { mediaVariantsRoot, siteRepoDir, verifyPreviewToken } from '@kotoba/core';
 import { contentTypeFor, readFileLimited, resolveFile, safeSegments } from './files.js';
 
 const MAX_INJECT_BYTES = 5 * 1024 * 1024;
@@ -58,6 +58,18 @@ export function registerPreview(app: FastifyInstance, opts: PreviewOptions): voi
       root = siteRepoDir(opts.dataDir, claims.siteId);
     } catch {
       return null;
+    }
+    // `media/<id>/<file>`: approved image variants, stored outside the git tree
+    // (only approved images exist there, MED-3).
+    if (segments[0] === 'media') {
+      if (segments.length !== 3) return null;
+      const media = await resolveFile(
+        mediaVariantsRoot(opts.dataDir, claims.siteId),
+        segments.slice(1),
+      );
+      if (!media) return null;
+      reply.code(200).type(contentTypeFor(media.file)).header('Content-Length', media.size);
+      return head ? reply.send() : reply.send(createReadStream(media.file));
     }
     let found = await resolveFile(root, segments);
     let status = 200;

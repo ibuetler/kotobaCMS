@@ -9,6 +9,7 @@ import {
   type AuthContext,
 } from '@kotoba/core';
 import {
+  PROMPT_MAX_ATTACHMENTS,
   PROMPT_MAX_CHARS,
   type AgentService,
   type SiteEvent,
@@ -17,7 +18,12 @@ import {
 import { ApiError, parseBody, requireUser } from './http.js';
 
 const runSchema = z.union([
-  z.object({ prompt: z.string().min(1).max(PROMPT_MAX_CHARS) }).strict(),
+  z
+    .object({
+      prompt: z.string().min(1).max(PROMPT_MAX_CHARS),
+      media: z.array(z.string().max(40)).max(PROMPT_MAX_ATTACHMENTS).optional(),
+    })
+    .strict(),
   z.object({ quickAction: z.string().max(40) }).strict(),
 ]);
 
@@ -56,7 +62,9 @@ export const aiRoutes: FastifyPluginAsync<{
     const result = await agent.start(
       user,
       target,
-      'prompt' in body ? { prompt: body.prompt } : { quickActionId: body.quickAction },
+      'prompt' in body
+        ? { prompt: body.prompt, media: body.media }
+        : { quickActionId: body.quickAction },
     );
     if (result.ok) return reply.code(202).send({ runId: result.runId });
     switch (result.error.code) {
@@ -70,6 +78,8 @@ export const aiRoutes: FastifyPluginAsync<{
         throw new ApiError(400, 'prompt_banned');
       case 'rate_limited':
         throw new ApiError(429, 'prompt_rate_limited');
+      case 'invalid_media':
+        throw new ApiError(400, 'invalid_input', { field: 'media' });
       case 'unknown_action':
         throw new ApiError(400, 'invalid_input', { field: 'quickAction' });
       default:

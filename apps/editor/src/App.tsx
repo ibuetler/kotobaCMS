@@ -20,6 +20,7 @@ import { Account } from './pages/Account';
 import { Dashboard } from './pages/Dashboard';
 import { EditorShell } from './pages/EditorShell';
 import { NewSite } from './pages/NewSite';
+import { Admin } from './pages/Admin';
 
 /** Requires a full session; superadmins without 2FA are sent to enroll first. */
 function RequireUser({ children }: { children: ReactNode }) {
@@ -55,6 +56,7 @@ function Shell() {
         <nav className="nav">
           <NavLink to="/">{t('nav.sites')}</NavLink>
           <NavLink to="/account">{t('nav.account')}</NavLink>
+          {user?.isSuperadmin && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
           <span className="muted">{user?.username}</span>
           <button
             type="button"
@@ -106,6 +108,7 @@ export function App() {
             <Route path="/account" element={<Account />} />
             <Route path="/sites/new" element={<NewSite />} />
             <Route path="/sites/:siteId" element={<EditorShell />} />
+            <Route path="/admin" element={<Admin />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -203,8 +203,14 @@ export const moderationEvents = pgTable(
     matchedTerm: text('matched_term'),
     details: jsonb('details').$type<Record<string, unknown>>(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+    /** What the superadmin decided, e.g. "dismissed", "approved", "rejected", "suspended". */
+    resolution: text('resolution'),
   },
-  (t) => [index('moderation_events_at_idx').on(t.at)],
+  (t) => [
+    index('moderation_events_at_idx').on(t.at),
+    index('moderation_events_open_idx').on(t.resolvedAt, t.at),
+  ],
 );
 
 // ------------------------------------------------------------------- sites (M2)
@@ -239,6 +245,8 @@ export const sites = pgTable(
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps,
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /** The status to return to when a suspension is lifted (MOD-5). */
+    suspendedFrom: siteStatus('suspended_from'),
   },
   (t) => [index('sites_status_idx').on(t.status)],
 );
@@ -367,4 +375,63 @@ export const tokenLedger = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('token_ledger_site_idx').on(t.siteId, t.createdAt)],
+);
+
+// ---- M4: media library ----------------------------------------------------------
+
+export const mediaStatus = pgEnum('media_status', [
+  /** Uploaded; being processed and moderated. Not visible to the AI or the site. */
+  'pending',
+  'approved',
+  /** Rejected by moderation; files deleted. */
+  'rejected',
+  /** Moderation was uncertain (or unavailable): waits for the superadmin. */
+  'held',
+  /** Not a usable image. */
+  'failed',
+]);
+
+export type MediaVariant = { file: string; width: number; format: string; bytes: number };
+export type MediaModeration = {
+  verdict: 'allow' | 'reject' | 'uncertain';
+  categories: string[];
+  reason: string;
+  model: string | null;
+  at: string;
+};
+
+/** Images of a site (REQUIREMENT.md §4.7). Binaries live on disk, outside git. */
+export const media = pgTable(
+  'media',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    status: mediaStatus('status').notNull().default('pending'),
+    /** Sanitized original file name, for display only. */
+    name: text('name').notNull(),
+    /** Detected input format (jpeg, png, webp, avif, gif, heic, svg). */
+    format: text('format').notNull(),
+    bytes: integer('bytes').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    variants: jsonb('variants').$type<MediaVariant[]>().notNull().default([]),
+    dominantColor: text('dominant_color'),
+    /** Tiny blurred placeholder as a data: URL. */
+    lqip: text('lqip'),
+    alt: text('alt').notNull().default(''),
+    altSource: text('alt_source'),
+    moderation: jsonb('moderation').$type<MediaModeration>(),
+    error: text('error'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('media_site_idx').on(t.siteId, t.createdAt),
+    index('media_status_idx').on(t.status),
+  ],
 );

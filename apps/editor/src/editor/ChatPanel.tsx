@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api, type Activity, type ChatMessage, type ChatState } from '../api';
 import { useSession } from '../session';
 import { Notice, errorText } from '../ui';
 import type { Subscribe } from './events';
+import { imageFiles, MAX_ATTACHMENTS, type Attachments } from './attachments';
 
 export function activityText(a: Activity): string {
   const key = `editor.tool.${a.tool}` as MessageKey;
@@ -36,6 +45,11 @@ function Message({ m, meId }: { m: ChatMessage; meId: string }) {
       <li className="msg user">
         <span className="who">{who}</span>
         <p>{m.content}</p>
+        {m.meta?.attachments?.length ? (
+          <p className="changed">
+            {t('editor.attached', { names: m.meta.attachments.map((a) => a.name).join(', ') })}
+          </p>
+        ) : null}
       </li>
     );
   }
@@ -69,7 +83,15 @@ function Message({ m, meId }: { m: ChatMessage; meId: string }) {
 }
 
 /** AI chat (ED-4, ED-6, ED-10): shared per site, streamed, with quick actions and stop. */
-export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Subscribe }) {
+export function ChatPanel({
+  siteId,
+  subscribe,
+  attachments,
+}: {
+  siteId: string;
+  subscribe: Subscribe;
+  attachments: Attachments;
+}) {
   const { user } = useSession();
   const [state, setState] = useState<ChatState | null>(null);
   const [live, setLive] = useState<{ runId: string; text: string; activities: Activity[] } | null>(
@@ -79,6 +101,8 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dropOver, setDropOver] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -156,12 +180,15 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
   const mine = running?.user?.id === user.id;
   const busy = !!running || sending;
 
-  async function run(body: { prompt: string } | { quickAction: string }) {
+  async function run(body: { prompt: string; media?: string[] } | { quickAction: string }) {
     setSending(true);
     setError(null);
     try {
       await api(`/api/sites/${encodeURIComponent(siteId)}/runs`, body);
-      if ('prompt' in body) setInput('');
+      if ('prompt' in body) {
+        setInput('');
+        attachments.clear();
+      }
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === 'site_busy' && typeof err.data.by === 'string'
@@ -176,11 +203,28 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
   function submit(e: FormEvent) {
     e.preventDefault();
     const prompt = input.trim();
-    if (prompt && !busy) void run({ prompt });
+    if (prompt && !busy && !attachments.waiting)
+      void run({
+        prompt,
+        ...(attachments.readyIds.length ? { media: attachments.readyIds } : {}),
+      });
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+  }
+
+  function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+    const files = imageFiles(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    attachments.addFiles(files);
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setDropOver(false);
+    attachments.addFiles(imageFiles(e.dataTransfer));
   }
 
   function stop() {
@@ -209,7 +253,16 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
           </li>
         )}
       </ol>
-      <div className="composer">
+      <div
+        className={`composer ${dropOver ? 'drop-over' : ''}`}
+        onDragOver={(e) => {
+          if (!state.aiConfigured) return;
+          e.preventDefault();
+          setDropOver(true);
+        }}
+        onDragLeave={() => setDropOver(false)}
+        onDrop={onDrop}
+      >
         {!state.aiConfigured && <Notice>{t('editor.aiOff')}</Notice>}
         {running && !mine && (
           <Notice>{t('editor.busyOther', { user: running.user?.username ?? '—' })}</Notice>
@@ -230,6 +283,30 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
             ))}
           </div>
         )}
+        {attachments.items.length > 0 && (
+          <ul className="attachments" aria-label={t('editor.attach')}>
+            {attachments.items.map((a) => (
+              <li key={a.key} className={`chip status-${a.status}`}>
+                {(a.status === 'uploading' || a.status === 'pending') && (
+                  <span className="spinner" aria-hidden="true" />
+                )}
+                <span title={a.error ?? undefined}>{a.name}</span>
+                {a.status !== 'approved' && a.status !== 'uploading' && a.status !== 'pending' && (
+                  <small className="error">{a.error ?? t('editor.media.status.failed')}</small>
+                )}
+                <button
+                  type="button"
+                  className="btn link small"
+                  aria-label={t('editor.attachRemove', { name: a.name })}
+                  onClick={() => attachments.remove(a.key)}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {attachments.waiting && <p className="hint">{t('editor.attachWaiting')}</p>}
         <form className="prompt" onSubmit={submit}>
           <label className="visually-hidden" htmlFor="prompt-input">
             {t('editor.promptPlaceholder')}
@@ -240,6 +317,7 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={onPaste}
             disabled={!state.aiConfigured}
             maxLength={8000}
             rows={3}
@@ -247,8 +325,27 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
           />
           <div className="row prompt-actions">
             <small id="prompt-hint" className="hint">
-              {t('editor.promptHint')}
+              {t('editor.promptHint')} {t('editor.attachHint')}
             </small>
+            <button
+              type="button"
+              className="btn small"
+              disabled={!state.aiConfigured || attachments.items.length >= MAX_ATTACHMENTS}
+              onClick={() => fileInput.current?.click()}
+            >
+              {t('editor.attach')}
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*,.heic,.heif,.svg"
+              multiple
+              hidden
+              onChange={(e) => {
+                attachments.addFiles(Array.from(e.target.files ?? []));
+                e.target.value = '';
+              }}
+            />
             {running && mine ? (
               <button type="button" className="btn danger" onClick={stop}>
                 {t('editor.stop')}
@@ -257,7 +354,7 @@ export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Su
               <button
                 type="submit"
                 className="btn primary"
-                disabled={!state.aiConfigured || busy || !input.trim()}
+                disabled={!state.aiConfigured || busy || !input.trim() || attachments.waiting}
                 aria-busy={sending || undefined}
               >
                 {t('editor.send')}

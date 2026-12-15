@@ -15,6 +15,8 @@ import { normalizePath, previewSrc } from '../siteUtils';
 import { useSiteEvents } from '../editor/events';
 import { ChatPanel } from '../editor/ChatPanel';
 import { HistoryPanel } from '../editor/HistoryPanel';
+import { MediaPanel } from '../editor/MediaPanel';
+import { useAttachments } from '../editor/attachments';
 
 const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
 type Viewport = keyof typeof VIEWPORTS;
@@ -51,7 +53,7 @@ export function EditorShell() {
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [chatWidth, setChatWidth] = useState(initialChatWidth);
   const [dragging, setDragging] = useState(false);
-  const [panel, setPanel] = useState<'chat' | 'history'>('chat');
+  const [panel, setPanel] = useState<'chat' | 'media' | 'history'>('chat');
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
   // Last scroll offset the preview reported, and the one to restore after a reload.
@@ -59,6 +61,7 @@ export function EditorShell() {
   const restoreScroll = useRef<number | null>(null);
   const previewRef = useRef<{ base: string } | null>(null);
   const { subscribe, connected } = useSiteEvents(siteId);
+  const attachments = useAttachments(siteId, subscribe);
 
   useEffect(() => {
     let active = true;
@@ -312,7 +315,7 @@ export function EditorShell() {
       />
       <aside className="chat" aria-label={t('editor.chat')}>
         <div className="chat-tabs" role="tablist">
-          {(['chat', 'history'] as const).map((p) => (
+          {(['chat', 'media', 'history'] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -321,14 +324,28 @@ export function EditorShell() {
               className={`btn small ${panel === p ? 'on' : ''}`}
               onClick={() => setPanel(p)}
             >
-              {p === 'chat' ? t('editor.chat') : t('editor.history')}
+              {p === 'chat'
+                ? t('editor.chat')
+                : p === 'media'
+                  ? t('editor.media')
+                  : t('editor.history')}
             </button>
           ))}
           {!connected && <small className="muted offline">{t('editor.offline')}</small>}
         </div>
         {/* Both stay mounted so neither misses events while hidden. */}
         <div className="chat-body" hidden={panel !== 'chat'}>
-          <ChatPanel siteId={site.id} subscribe={subscribe} />
+          <ChatPanel siteId={site.id} subscribe={subscribe} attachments={attachments} />
+        </div>
+        <div className="chat-body" hidden={panel !== 'media'}>
+          <MediaPanel
+            siteId={site.id}
+            subscribe={subscribe}
+            onAttach={(m) => {
+              attachments.addMedia(m);
+              setPanel('chat');
+            }}
+          />
         </div>
         <div className="chat-body" hidden={panel !== 'history'}>
           <HistoryPanel siteId={site.id} subscribe={subscribe} />

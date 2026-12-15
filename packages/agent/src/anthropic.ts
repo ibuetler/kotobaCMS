@@ -40,7 +40,7 @@ function mapStop(reason: Anthropic.Beta.BetaStopReason | null): StopKind {
   }
 }
 
-function mapError(err: unknown): ProviderError {
+export function mapAnthropicError(err: unknown): ProviderError {
   if (err instanceof Anthropic.APIUserAbortError)
     return new ProviderError('aborted', 'aborted', { cause: err });
   if (
@@ -91,7 +91,22 @@ class AnthropicConversation implements AgentConversation {
             content: input.toolResults.map((r) => ({
               type: 'tool_result' as const,
               tool_use_id: r.id,
-              content: r.content,
+              // Images go inside the tool_result of the tool that produced them.
+              content:
+                typeof r.content === 'string'
+                  ? r.content
+                  : r.content.map((b) =>
+                      b.type === 'text'
+                        ? { type: 'text' as const, text: b.text }
+                        : {
+                            type: 'image' as const,
+                            source: {
+                              type: 'base64' as const,
+                              media_type: b.mediaType,
+                              data: b.data,
+                            },
+                          },
+                    ),
               ...(r.isError ? { is_error: true } : {}),
             })),
           },
@@ -126,7 +141,7 @@ class AnthropicConversation implements AgentConversation {
         // With eager input streaming, an unparseable tool input (or a dropped
         // connection) rejects without an APIError: re-issue the same turn.
         if (!(err instanceof Anthropic.APIError) && jsonRetries++ < 2) continue;
-        throw mapError(err);
+        throw mapAnthropicError(err);
       }
 
       // Append the response unchanged (thinking, fallback and tool_use blocks

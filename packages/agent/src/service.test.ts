@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import {
   hasChanges,
   listVersions,
   loadConfig,
+  mediaVariantDir,
   MemoryMailer,
   ProfileCatalog,
   schema,
@@ -22,7 +23,7 @@ import {
 } from '@kotoba/core';
 import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
 import { FakeProvider, type FakeStep } from './fake.js';
-import { ProviderError } from './provider.js';
+import { ProviderError, toolResultText } from './provider.js';
 import { PromptLibrary } from './prompts.js';
 import { AgentService, SiteEvents, type SiteEvent } from './service.js';
 
@@ -203,7 +204,9 @@ describe.skipIf(!url)('agent service (integration)', () => {
     // The model saw the system prompt, the site context and the tool results.
     expect(provider.calls[0]!.system[0]).toBe(prompts.system);
     expect(provider.calls[0]!.system[1]).toContain('Address: https://alice.kotobacms.test');
-    expect(provider.results().some((r) => r.content.includes('<title>'))).toBe(true);
+    expect(provider.results().some((r) => toolResultText(r.content).includes('<title>'))).toBe(
+      true,
+    );
   });
 
   it('feeds earlier chat back as history', async () => {
@@ -396,5 +399,76 @@ describe.skipIf(!url)('agent service (integration)', () => {
     expect(run).toMatchObject({ status: 'failed', error: 'interrupted by a restart' });
     expect((await service.start(alice, await target(), { prompt: 'x' })).ok).toBe(true);
     await service.settle(siteId);
+  });
+
+  it('attaches approved images to a prompt and lets the AI view them', async () => {
+    const [img] = await database.db
+      .insert(schema.media)
+      .values({
+        siteId,
+        uploadedBy: alice.id,
+        name: 'cat.jpg',
+        format: 'jpeg',
+        bytes: 10,
+        status: 'approved',
+        width: 640,
+        height: 480,
+        alt: 'A cat',
+        variants: [{ file: 'w640.webp', width: 640, format: 'webp', bytes: 8 }],
+      })
+      .returning();
+    const [held] = await database.db
+      .insert(schema.media)
+      .values({
+        siteId,
+        uploadedBy: alice.id,
+        name: 'x.jpg',
+        format: 'jpeg',
+        bytes: 1,
+        status: 'held',
+      })
+      .returning();
+    const variants = mediaVariantDir(dataDir, siteId, img!.id);
+    await mkdir(variants, { recursive: true });
+    await writeFile(path.join(variants, 'w640.webp'), 'RIFFwebp');
+
+    let prompt = '';
+    script = (p) => {
+      prompt = p;
+      return [
+        { toolCalls: [{ name: 'view_media', input: { id: img!.id } }] },
+        { toolCalls: [{ name: 'view_media', input: { id: held!.id } }] },
+        { text: 'Nice cat.' },
+      ];
+    };
+    const r = await service.start(alice, await target(), {
+      prompt: 'Use this on the home page',
+      media: [img!.id],
+    });
+    expect(r.ok).toBe(true);
+    await service.settle(siteId);
+    expect(prompt).toContain(`- ${img!.id} (cat.jpg, 640x480, alt: "A cat")`);
+    const [viewed, refused] = provider.results();
+    expect(viewed!.content).toContainEqual({
+      type: 'image',
+      mediaType: 'image/webp',
+      data: Buffer.from('RIFFwebp').toString('base64'),
+    });
+    // Held (unmoderated) images are invisible to the AI (MED-3).
+    expect(refused!.isError).toBe(true);
+    const userMsg = (await service.chat(siteId)).find((m) => m.role === 'user');
+    expect(userMsg!.content).toBe('Use this on the home page');
+    expect(userMsg!.meta).toEqual({ attachments: [{ id: img!.id, name: 'cat.jpg' }] });
+
+    for (const media of [
+      [held!.id],
+      ['not-an-id'],
+      Array(7)
+        .fill(img!.id)
+        .map((_, i) => `${i}`),
+    ]) {
+      const bad = await service.start(alice, await target(), { prompt: 'x', media });
+      expect(bad).toEqual({ ok: false, error: { code: 'invalid_media' } });
+    }
   });
 });

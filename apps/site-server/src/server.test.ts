@@ -42,6 +42,15 @@ beforeAll(async () => {
     path.join(dataDir, 'sites', OTHER, 'repo', 'private.html'),
     path.join(repo, 'leak.html'),
   );
+  const MEDIA = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const variants = path.join(dataDir, 'media', SITE, 'variants', MEDIA);
+  await mkdir(variants, { recursive: true });
+  await writeFile(path.join(variants, 'w320.webp'), 'RIFFxxxxWEBP');
+  // Staged (unapproved) and other sites' media must never be reachable.
+  await mkdir(path.join(dataDir, 'media', SITE, 'staging', MEDIA), { recursive: true });
+  await writeFile(path.join(dataDir, 'media', SITE, 'staging', MEDIA, 'w640.webp'), 'held');
+  await mkdir(path.join(dataDir, 'media', OTHER, 'variants', MEDIA), { recursive: true });
+  await writeFile(path.join(dataDir, 'media', OTHER, 'variants', MEDIA, 'w640.webp'), 'other');
   app = buildSiteServer({
     baseDomain: 'kotobacms.test',
     dataDir,
@@ -124,6 +133,23 @@ describe('draft preview', () => {
       expect(res.body, p).not.toContain('secret');
       expect(res.body, p).not.toContain('other site');
     }
+  });
+
+  it('serves approved media variants only', async () => {
+    const MEDIA = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const ok = await preview(`/s/${token()}/media/${MEDIA}/w320.webp`);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['content-type']).toBe('image/webp');
+    expect(ok.headers['content-security-policy']).toBe(CSP);
+    for (const p of [
+      `media/${MEDIA}/w640.webp`,
+      `media/../staging/${MEDIA}/w640.webp`,
+      `media/${MEDIA}/../../staging/${MEDIA}/w640.webp`,
+      `media/${MEDIA}`,
+      `media/${MEDIA}/x/w320.webp`,
+    ])
+      expect((await preview(`/s/${token()}/${p}`)).statusCode, p).toBe(404);
+    expect((await preview(`/s/${token(OTHER)}/media/${MEDIA}/w320.webp`)).statusCode).toBe(404);
   });
 
   it('rejects expired, forged and foreign tokens', async () => {

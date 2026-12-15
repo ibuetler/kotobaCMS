@@ -4,7 +4,36 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { normalizeSitePath, PathError } from './paths.js';
-import { executeTool, type ToolContext } from './tools.js';
+import { executeTool, type MediaAccess, type MediaItem, type ToolContext } from './tools.js';
+
+const PHOTO = '0b0c3d1e-1111-4222-8333-444455556666';
+const LOGO = '0b0c3d1e-1111-4222-8333-777788889999';
+const item = (id: string, name: string, format: string): MediaItem => ({
+  id,
+  name,
+  format,
+  width: 800,
+  height: 600,
+  alt: 'A cat',
+  dominantColor: '#123456',
+  variants: [{ path: `media/${id}/w640.webp`, width: 640, format: 'webp' }],
+  markup: `<picture>…media/${id}/w640.webp…</picture>`,
+});
+const fakeMedia: MediaAccess = {
+  list: async () => [item(PHOTO, 'cat.jpg', 'jpeg'), item(LOGO, 'logo.svg', 'svg')],
+  get: async (id) =>
+    id === PHOTO
+      ? item(PHOTO, 'cat.jpg', 'jpeg')
+      : id === LOGO
+        ? item(LOGO, 'logo.svg', 'svg')
+        : null,
+  image: async (id) =>
+    id === PHOTO
+      ? { kind: 'raster', mediaType: 'image/webp', data: Buffer.from('RIFFwebp') }
+      : id === LOGO
+        ? { kind: 'svg', source: '<svg xmlns="http://www.w3.org/2000/svg"/>' }
+        : null,
+};
 
 let base: string;
 let root: string;
@@ -34,6 +63,7 @@ beforeEach(async () => {
       description: null,
       palette: {},
     },
+    media: fakeMedia,
   };
 });
 
@@ -164,5 +194,41 @@ describe('agent tools stay inside the workspace', () => {
     expect((await run('bash', { cmd: 'ls' })).content).toBe('unknown tool: bash');
     expect((await run('write_file', { path: 'a.html' })).content).toContain('invalid input');
     expect((await run('read_file', { path: 7 })).isError).toBe(true);
+  });
+
+  it('lists, describes and shows approved media', async () => {
+    const list = await run('list_media', {});
+    expect(list.content).toContain(`${PHOTO} | cat.jpg | 800x600 jpeg | alt: "A cat"`);
+    const info = await run('get_media', { id: PHOTO });
+    expect(JSON.parse(info.content as string).variants[0].path).toBe(`media/${PHOTO}/w640.webp`);
+    expect(info.activity).toMatchObject({ tool: 'get_media', ok: true, path: 'cat.jpg' });
+
+    const view = await run('view_media', { id: PHOTO });
+    expect(Array.isArray(view.content)).toBe(true);
+    expect(view.content).toContainEqual({
+      type: 'image',
+      mediaType: 'image/webp',
+      data: Buffer.from('RIFFwebp').toString('base64'),
+    });
+    expect((await run('view_media', { id: LOGO })).content).toContain('SVG source');
+
+    for (const id of ['nope', '../x', '0b0c3d1e-1111-4222-8333-000000000000']) {
+      const r = await run('view_media', { id });
+      expect(r.isError, id).toBe(true);
+      expect(r.content).toContain('no approved image');
+    }
+  });
+
+  it('keeps media/ reserved for the media library', async () => {
+    for (const p of ['media/x.svg', 'media/abc/w1.svg', 'media'])
+      expect((await run('write_file', { path: p, content: '<svg/>' })).content, p).toContain(
+        'reserved for the media library',
+      );
+    expect((await run('move_file', { from: 'index.html', to: 'media/i.html' })).content).toContain(
+      'reserved',
+    );
+    expect((await run('write_file', { path: 'medias/ok.svg', content: '<svg/>' })).isError).toBe(
+      false,
+    );
   });
 });

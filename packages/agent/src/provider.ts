@@ -20,10 +20,21 @@ export interface ToolCall {
   input: unknown;
 }
 
+/** Rich tool output: text, or images for the model to look at (view_media). */
+export type ToolContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string };
+
 export interface ToolResult {
   id: string;
-  content: string;
+  content: string | ToolContentBlock[];
   isError?: boolean;
+}
+
+/** Plain-text form of a tool result (for logs and text-only channels). */
+export function toolResultText(content: ToolResult['content']): string {
+  if (typeof content === 'string') return content;
+  return content.map((b) => (b.type === 'text' ? b.text : `[image ${b.mediaType}]`)).join('\n');
 }
 
 export interface Usage {

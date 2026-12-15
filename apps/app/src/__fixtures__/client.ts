@@ -42,6 +42,20 @@ export class Client {
     }
     return res;
   }
+  /** multipart/form-data upload of one file in the field "file". */
+  upload(p: string, filename: string, data: Buffer, type = 'application/octet-stream') {
+    const boundary = `----kotoba${Math.random().toString(16).slice(2)}`;
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${type}\r\n\r\n`,
+      ),
+      data,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    return this.req('POST', p, body, {
+      'content-type': `multipart/form-data; boundary=${boundary}`,
+    });
+  }
   get = (p: string) => this.req('GET', p);
   post = (p: string, b: unknown = {}) => this.req('POST', p, b);
   async boot() {

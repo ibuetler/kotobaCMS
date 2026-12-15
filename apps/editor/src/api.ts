@@ -16,15 +16,24 @@ export class ApiError extends Error {
   get text(): string {
     const key = `apiError.${this.code}` as MessageKey;
     try {
+      const max = this.data.max;
       const msg = t(key, {
         min: PASSWORD_MIN_LENGTH,
         until: this.until ? new Date(this.until).toLocaleTimeString() : '',
+        max:
+          typeof max === 'number' ? (this.code === 'media_too_large' ? formatBytes(max) : max) : '',
       });
       return msg === key ? t('apiError.unknown') : msg;
     } catch {
       return t('apiError.unknown');
     }
   }
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 }
 
 function csrfToken(): string {
@@ -53,6 +62,32 @@ export async function api<T = unknown>(path: string, body?: unknown, method?: st
       data,
     );
   }
+  return data as T;
+}
+
+/** Uploads one file as multipart/form-data (field "file"). */
+export async function uploadFile<T>(path: string, file: Blob, name: string): Promise<T> {
+  const form = new FormData();
+  form.append('file', file, name);
+  const res = await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'x-csrf-token': csrfToken() },
+    body: form,
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      typeof data.error === 'string'
+        ? data.error
+        : res.status === 413
+          ? 'media_too_large'
+          : 'unknown',
+      undefined,
+      undefined,
+      data,
+    );
   return data as T;
 }
 
@@ -138,6 +173,7 @@ export interface ChatMessage {
     activities?: Activity[];
     changed?: { status: string; path: string }[];
     quickAction?: string;
+    attachments?: { id: string; name: string }[];
   } | null;
   createdAt: string;
 }
@@ -172,4 +208,32 @@ export type SiteEvent =
   | { type: 'run.activity'; runId: string; activity: Activity }
   | { type: 'run.finished'; runId: string; status: string; outcome: string; commit: string | null }
   | { type: 'chat.message'; message: ChatMessage }
-  | { type: 'history.changed'; commit: string | null; reason: string };
+  | { type: 'history.changed'; commit: string | null; reason: string }
+  | { type: 'media.changed'; mediaId: string; status: MediaStatus | 'deleted' };
+
+export type MediaStatus = 'pending' | 'approved' | 'held' | 'rejected' | 'failed';
+
+export interface MediaItem {
+  id: string;
+  status: MediaStatus;
+  name: string;
+  format: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  alt: string;
+  dominantColor: string | null;
+  lqip: string | null;
+  variants: { file: string; width: number; format: string; bytes: number; path: string }[];
+  reason: string | null;
+  usedIn: string[];
+  createdAt: string;
+}
+
+/** The smallest variant that is still sharp enough for a thumbnail. */
+export function thumbnailFile(m: Pick<MediaItem, 'variants'>, min = 320): string | null {
+  const svg = m.variants.find((v) => v.format === 'svg');
+  if (svg) return svg.file;
+  const webp = m.variants.filter((v) => v.format === 'webp').sort((a, b) => a.width - b.width);
+  return (webp.find((v) => v.width >= min) ?? webp.at(-1))?.file ?? null;
+}

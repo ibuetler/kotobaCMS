@@ -22,10 +22,13 @@ import { ProviderError } from './provider.js';
 import type { PromptLibrary } from './prompts.js';
 import { runAgent, type RunOutcome } from './run.js';
 import type { Activity } from './tools.js';
+import { approvedMedia, createMediaAccess } from './media.js';
 
 const { aiRuns, chatMessages, tokenLedger, users } = schema;
 
 export const PROMPT_MAX_CHARS = 8000;
+/** Images a user may attach to one prompt (ED-5). */
+export const PROMPT_MAX_ATTACHMENTS = 6;
 const HISTORY_MESSAGES = 10;
 const HISTORY_CHARS = 2000;
 
@@ -58,7 +61,9 @@ export type SiteEvent =
       commit: string | null;
     }
   | { type: 'chat.message'; message: ChatMessageDto }
-  | { type: 'history.changed'; commit: string | null; reason: 'undo' | 'restore' };
+  | { type: 'history.changed'; commit: string | null; reason: 'undo' | 'restore' }
+  /** From the worker via Postgres NOTIFY: an image finished processing or was reviewed. */
+  | { type: 'media.changed'; mediaId: string; status: string };
 
 /** In-process pub/sub per site (one app instance). */
 export class SiteEvents {
@@ -86,6 +91,7 @@ export type StartError =
   | { code: 'banned' }
   | { code: 'rate_limited' }
   | { code: 'invalid_prompt' }
+  | { code: 'invalid_media' }
   | { code: 'unknown_action' };
 
 export interface AgentServiceDeps {
@@ -173,7 +179,7 @@ export class AgentService {
   async start(
     user: SessionUser,
     target: SiteForRun,
-    input: { prompt?: string; quickActionId?: string },
+    input: { prompt?: string; quickActionId?: string; media?: string[] },
   ): Promise<{ ok: true; runId: string } | { ok: false; error: StartError }> {
     const { ctx, provider, prompts } = this.deps;
     if (!provider) return { ok: false, error: { code: 'not_configured' } };
@@ -198,6 +204,25 @@ export class AgentService {
       // AI-9: prompts are checked before they reach the AI.
       if (await checkBanned(ctx.db, prompt, { context: 'ai.prompt', userId: user.id, siteId }))
         return { ok: false, error: { code: 'banned' } };
+    }
+
+    // ED-5: attached images must be approved images of this site.
+    const ids = [...new Set(input.media ?? [])];
+    let attachments: { id: string; name: string }[] = [];
+    if (ids.length) {
+      if (ids.length > PROMPT_MAX_ATTACHMENTS)
+        return { ok: false, error: { code: 'invalid_media' } };
+      const rows = await approvedMedia(ctx.db, siteId, ids);
+      if (rows.length !== ids.length) return { ok: false, error: { code: 'invalid_media' } };
+      attachments = rows.map((r) => ({ id: r.id, name: r.name }));
+      prompt +=
+        '\n\nAttached images from the media library (use get_media / view_media):\n' +
+        rows
+          .map(
+            (r) =>
+              `- ${r.id} (${r.name}, ${r.width ?? '?'}x${r.height ?? '?'}${r.alt ? `, alt: ${JSON.stringify(r.alt)}` : ''})`,
+          )
+          .join('\n');
     }
 
     if (!user.isSuperadmin) {
@@ -241,7 +266,13 @@ export class AgentService {
         userId: user.id,
         role: 'user',
         content: display,
-        meta: quickAction ? { quickAction } : null,
+        meta:
+          quickAction || attachments.length
+            ? {
+                ...(quickAction ? { quickAction } : {}),
+                ...(attachments.length ? { attachments } : {}),
+              }
+            : null,
         createdAt: ctx.now(),
       })
       .returning();
@@ -427,6 +458,7 @@ export class AgentService {
             maxSiteBytes: ctx.config.SITE_MAX_BYTES,
             maxFiles: ctx.config.SITE_MAX_FILES,
           },
+          media: createMediaAccess({ db: ctx.db, dataDir: ctx.config.DATA_DIR }, siteId),
           site: {
             name: target.site.name,
             hostnames: target.hostname ? [target.hostname] : [],

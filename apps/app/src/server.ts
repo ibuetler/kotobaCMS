@@ -8,6 +8,7 @@ import {
   createMailer,
   type Config,
   type Database,
+  type JobQueue,
   type Mailer,
   ProfileCatalog,
 } from '@kotoba/core';
@@ -35,6 +36,8 @@ export interface ServerDeps {
   catalog?: ProfileCatalog;
   /** AI provider; undefined = from config, null = AI off. */
   agentProvider?: AgentProvider | null;
+  /** Background jobs (pg-boss in production; a recorder in tests). */
+  jobs?: JobQueue;
   now?: () => Date;
   logger?: FastifyServerOptions['logger'];
 }
@@ -42,6 +45,7 @@ export interface ServerDeps {
 declare module 'fastify' {
   interface FastifyInstance {
     agent: AgentService;
+    siteEvents: SiteEvents;
   }
 }
 
@@ -131,8 +135,22 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     prompts: new PromptLibrary({ promptsDir, quickActionsDir, profilesDir }),
   });
   app.decorate('agent', agent);
+  app.decorate('siteEvents', events);
+  const jobs: JobQueue = deps.jobs ?? {
+    async send(name) {
+      app.log.error({ job: name }, 'no job queue configured; job dropped');
+    },
+    async stop() {},
+  };
   app.addHook('onClose', async () => agent.shutdown());
-  await app.register(apiPlugin, { ctx: authCtx, catalog, agent, events, constraints: appHost });
+  await app.register(apiPlugin, {
+    ctx: authCtx,
+    catalog,
+    agent,
+    events,
+    jobs,
+    constraints: appHost,
+  });
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });
   await app.register(editorRoutes, { config, editorDist: deps.editorDist, constraints: appHost });
 

@@ -1,13 +1,22 @@
-import { createDatabase, ensureSuperadmin, loadConfig, ConfigError } from '@kotoba/core';
+import {
+  createDatabase,
+  createJobQueue,
+  ensureSuperadmin,
+  loadConfig,
+  ConfigError,
+} from '@kotoba/core';
 import { buildServer } from './server.js';
+import { startSiteEventBridge } from './event-bridge.js';
 import { editorDist } from './paths.js';
 
 async function main() {
   const config = loadConfig();
   const database = createDatabase(config.DATABASE_URL);
+  const jobs = await createJobQueue(config.DATABASE_URL);
   const app = await buildServer({
     config,
     database,
+    jobs,
     editorDist,
     logger: {
       level: config.LOG_LEVEL,
@@ -15,6 +24,7 @@ async function main() {
     },
   });
 
+  const stopBridge = startSiteEventBridge(database, app.siteEvents, app.log);
   const recovered = await app.agent.recover();
   if (recovered) app.log.warn({ recovered }, 'rolled back AI runs interrupted by a restart');
 
@@ -42,6 +52,8 @@ async function main() {
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
     await app.close();
+    stopBridge();
+    await jobs.stop();
     await database.close();
     process.exit(0);
   };

@@ -1,6 +1,12 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import type { RequestMeta, SessionRow, SessionUser } from '@kotoba/core';
+import {
+  twoFactorStatus,
+  type AuthContext,
+  type RequestMeta,
+  type SessionRow,
+  type SessionUser,
+} from '@kotoba/core';
 
 export const SESSION_COOKIE = '__Host-kotoba_session';
 export const CSRF_COOKIE = '__Host-kotoba_csrf';
@@ -41,6 +47,21 @@ export function requireUser(req: FastifyRequest) {
   if (!req.auth || req.auth.session.stage !== 'active') throw new ApiError(401, 'unauthenticated');
   return req.auth;
 }
+
+/**
+ * The superadmin's active session, or 403. The admin API also requires a second
+ * factor on the account (AUTH-10), not only in the UI.
+ */
+export async function requireSuperadmin(ctx: AuthContext, req: FastifyRequest) {
+  const auth = requireUser(req);
+  if (!auth.user.isSuperadmin) throw new ApiError(403, 'forbidden');
+  if (!(await twoFactorStatus(ctx.db, auth.user.id)).enabled)
+    throw new ApiError(403, 'superadmin_2fa_required');
+  return auth;
+}
+
+export const perMinute = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
+export const perHour = (max: number) => ({ rateLimit: { max, timeWindow: '1 hour' } });
 
 /** The pending second-factor session, or 401. */
 export function requirePendingMfa(req: FastifyRequest) {

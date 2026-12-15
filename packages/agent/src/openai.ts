@@ -8,11 +8,11 @@ import type {
   TurnOptions,
   TurnResult,
 } from './provider.js';
-import { ProviderError } from './provider.js';
+import { ProviderError, toolResultText } from './provider.js';
 
 const MAX_OUTPUT_TOKENS = 32_000;
 
-function mapError(err: unknown): ProviderError {
+export function mapOpenAIError(err: unknown): ProviderError {
   if (err instanceof OpenAI.APIUserAbortError)
     return new ProviderError('aborted', 'aborted', { cause: err });
   if (err instanceof OpenAI.AuthenticationError || err instanceof OpenAI.PermissionDeniedError)
@@ -69,13 +69,30 @@ class OpenAIConversation implements AgentConversation {
 
   async next(input: TurnInput, opts: TurnOptions): Promise<TurnResult> {
     if ('userText' in input) this.messages.push({ role: 'user', content: input.userText });
-    else
-      for (const r of input.toolResults)
+    else {
+      // Tool messages carry text only: images follow in one user message.
+      const images: OpenAI.Chat.ChatCompletionContentPart[] = [];
+      for (const r of input.toolResults) {
+        const text = toolResultText(r.content);
         this.messages.push({
           role: 'tool',
           tool_call_id: r.id,
-          content: r.isError ? `ERROR: ${r.content}` : r.content,
+          content: r.isError ? `ERROR: ${text}` : text,
         });
+        if (typeof r.content !== 'string')
+          for (const b of r.content)
+            if (b.type === 'image')
+              images.push({
+                type: 'image_url',
+                image_url: { url: `data:${b.mediaType};base64,${b.data}` },
+              });
+      }
+      if (images.length)
+        this.messages.push({
+          role: 'user',
+          content: [{ type: 'text', text: 'Images returned by view_media:' }, ...images],
+        });
+    }
 
     try {
       const stream = await this.client.chat.completions.create(
@@ -147,7 +164,7 @@ class OpenAIConversation implements AgentConversation {
       };
     } catch (err) {
       if (opts.signal.aborted) throw new ProviderError('aborted', 'aborted', { cause: err });
-      throw mapError(err);
+      throw mapOpenAIError(err);
     }
   }
 }

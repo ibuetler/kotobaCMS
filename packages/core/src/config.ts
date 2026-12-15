@@ -60,6 +60,12 @@ const envSchema = z.object({
   SITE_MAX_FILE_BYTES: intWithDefault(1024 * 1024),
   SITE_MAX_FILES: intWithDefault(500),
 
+  /** Media library (REQUIREMENT.md §4.7). */
+  MEDIA_MAX_UPLOAD_BYTES: intWithDefault(20 * 1024 * 1024),
+  MEDIA_MAX_PER_SITE: intWithDefault(500),
+  /** Decoded size limit (width × height) against decompression bombs. */
+  MEDIA_MAX_PIXELS: intWithDefault(80_000_000),
+
   /** Site workspaces, published snapshots and media (REQUIREMENT.md §6.4). */
   DATA_DIR: z.string().default('/data'),
   SITES_PER_USER_LIMIT: intWithDefault(10),
