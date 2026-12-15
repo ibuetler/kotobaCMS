@@ -85,7 +85,8 @@ export const en = {
   'requests.statusLabel': 'Status',
   'requests.adminReply': 'Reply to the member (optional, sent by email)',
   'requests.save': 'Save',
-  'requests.saved': 'Saved. The member was notified.',
+  'requests.savedNamed':
+    'Saved “{title}”. The member gets an email if the status or reply changed.',
   'requests.openSite': 'Open site',
   'requests.all': 'All',
   'requests.filter': 'Filter by title, text, member or site',

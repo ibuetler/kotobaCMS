@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api, type AdminFeatureRequest, type FeatureRequest } from '../api';
 import { Button, Notice, errorText, formatDate } from '../ui';
@@ -24,15 +24,21 @@ export function AdminRequests() {
   const [params, setParams] = useSearchParams();
   const state: State = STATES.find((s) => s === params.get('state')) ?? 'open';
   const id = params.get('request');
-  const go = (next: { state?: State; request?: string | null }) => {
+  const go = (next: { state?: State; request?: string | null; saved?: string }) => {
     const p = new URLSearchParams({ tab: 'requests' });
     const s = next.state ?? state;
     if (s !== 'open') p.set('state', s);
     if (next.request) p.set('request', next.request);
-    setParams(p);
+    setParams(p, { state: next.saved ? { savedRequest: next.saved } : null });
   };
   return id ? (
-    <RequestDetail key={id} id={id} onBack={() => go({ request: null })} />
+    <RequestDetail
+      key={id}
+      id={id}
+      onBack={() => go({ request: null })}
+      // After saving, back to what still needs work.
+      onSaved={(title) => go({ state: 'open', request: null, saved: title })}
+    />
   ) : (
     <RequestList
       state={state}
@@ -56,6 +62,7 @@ function RequestList({
   );
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const saved = (useLocation().state as { savedRequest?: string } | null)?.savedRequest;
 
   useEffect(() => {
     let live = true;
@@ -104,6 +111,7 @@ function RequestList({
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
+      {saved && <Notice kind="success">{t('requests.savedNamed', { title: saved })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {!requests && !error && <p className="muted">{t('common.loading')}</p>}
       {shown && shown.length === 0 && <p className="muted">{t('requests.adminEmpty')}</p>}
@@ -158,13 +166,21 @@ function RequestList({
   );
 }
 
-function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
+function RequestDetail({
+  id,
+  onBack,
+  onSaved,
+}: {
+  id: string;
+  onBack: () => void;
+  onSaved: (title: string) => void;
+}) {
   const [request, setRequest] = useState<AdminFeatureRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<FeatureRequest['status']>('open');
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [note, setNote] = useState<{ kind: 'error'; text: string } | null>(null);
   const statusId = useId();
   const replyId = useId();
   const url = `/api/admin/requests/${encodeURIComponent(id)}`;
@@ -197,13 +213,9 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
     setNote(null);
     try {
       await api(url, { status, reply: reply.trim() || null });
-      const d = await api<{ request: AdminFeatureRequest }>(url);
-      setRequest(d.request);
-      setReply(d.request.reply ?? '');
-      setNote({ kind: 'success', text: t('requests.saved') });
+      onSaved(request!.title);
     } catch (err) {
       setNote({ kind: 'error', text: errorText(err) });
-    } finally {
       setBusy(false);
     }
   }
