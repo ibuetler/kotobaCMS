@@ -4,3 +4,4 @@ export * from './preview-token.js';
 export * from './profiles.js';
 export * from './service.js';
 export * from './workspace.js';
+export * from './history.js';

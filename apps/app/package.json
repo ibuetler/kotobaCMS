@@ -12,6 +12,7 @@
     "@fastify/formbody": "^9.0.2",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
+    "@kotoba/agent": "workspace:*",
     "@kotoba/core": "workspace:*",
     "@kotoba/shared": "workspace:*",
     "fastify": "^5.12.9",

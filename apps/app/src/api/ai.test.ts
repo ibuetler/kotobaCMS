@@ -1,0 +1,244 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { loadConfig, MemoryMailer, siteRepoDir, type Database } from '@kotoba/core';
+import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
+import { FakeProvider, type FakeStep } from '@kotoba/agent';
+import { buildServer } from '../server.js';
+import { APP, Client, flush } from '../__fixtures__/client.js';
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)('AI API (integration)', () => {
+  let database: Database;
+  let app: FastifyInstance;
+  let mailer: MemoryMailer;
+  let dataDir: string;
+  let script: (p: string) => FakeStep[];
+
+  beforeAll(async () => {
+    database = await createTestDatabase(url!);
+  });
+  afterAll(async () => {
+    await app?.close();
+    await database?.close();
+    if (dataDir) await rm(dataDir, { recursive: true, force: true });
+  });
+  beforeEach(async () => {
+    await app?.close();
+    await truncateAll(database);
+    if (dataDir) await rm(dataDir, { recursive: true, force: true });
+    dataDir = await mkdtemp(path.join(tmpdir(), 'kotoba-api-ai-'));
+    mailer = new MemoryMailer();
+    script = () => [{ text: 'ok' }];
+    app = await buildServer({
+      config: loadConfig({
+        BASE_DOMAIN: 'kotobacms.test',
+        DATABASE_URL: 'postgres://u:p@localhost/db',
+        SESSION_SECRET: 's'.repeat(32),
+        PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
+        DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
+        DATA_DIR: dataDir,
+      }),
+      database,
+      editorDist: '/nonexistent',
+      mailer,
+      agentProvider: new FakeProvider((p) => script(p)),
+    });
+  });
+
+  async function member(name: string) {
+    const c = await new Client(app).boot();
+    await c.post('/api/auth/register', {
+      username: name,
+      email: `${name}@example.com`,
+      password: 'tangerine-violin-42',
+      acceptTerms: true,
+    });
+    await flush();
+    const token = /token=([\w-]+)/.exec(mailer.last()!.text)![1];
+    await c.post('/api/auth/verify-email', { token });
+    return c;
+  }
+
+  async function withSite() {
+    const c = await member('alice');
+    const res = await c.post('/api/sites', {
+      name: 'Alice',
+      label: 'alice',
+      profile: 'blog',
+      palette: { presetId: 'ocean' },
+      contentLanguage: 'en',
+    });
+    return { c, id: res.json().site.id as string };
+  }
+
+  it('runs a prompt and lists the new version', async () => {
+    const { c, id } = await withSite();
+    const chat0 = (await c.get(`/api/sites/${id}/chat`)).json();
+    expect(chat0).toMatchObject({ messages: [], running: null, aiConfigured: true });
+    expect(chat0.quickActions[0]).toEqual({ id: 'seo', title: 'Optimize SEO' });
+
+    script = () => [
+      {
+        toolCalls: [{ name: 'write_file', input: { path: 'hello.html', content: '<h1>Hi</h1>' } }],
+      },
+      { text: 'Added hello.html.' },
+    ];
+    const run = await c.post(`/api/sites/${id}/runs`, { prompt: 'Add a hello page' });
+    expect(run.statusCode).toBe(202);
+    await app.agent.settle(id);
+
+    expect(await readFile(path.join(siteRepoDir(dataDir, id), 'hello.html'), 'utf8')).toBe(
+      '<h1>Hi</h1>',
+    );
+    const chat = (await c.get(`/api/sites/${id}/chat`)).json();
+    expect(chat.messages.map((m: { content: string }) => m.content)).toEqual([
+      'Add a hello page',
+      'Added hello.html.',
+    ]);
+    const versions = (await c.get(`/api/sites/${id}/versions`)).json().versions;
+    expect(versions[0]).toMatchObject({
+      summary: 'Add a hello page',
+      author: 'alice',
+      kind: 'prompt',
+    });
+    const diff = (await c.get(`/api/sites/${id}/versions/${versions[0].commit}/diff`)).json();
+    expect(diff.diff).toContain('+<h1>Hi</h1>');
+    expect((await c.get(`/api/sites/${id}/versions/zzzz/diff`)).statusCode).toBe(404);
+
+    expect((await c.post(`/api/sites/${id}/undo`)).json().commit).toMatch(/^[0-9a-f]{40}$/);
+    const restored = await c.post(`/api/sites/${id}/versions/${versions[0].commit}/restore`);
+    expect(restored.statusCode).toBe(200);
+    expect((await c.get(`/api/sites/${id}/versions`)).json().versions[0].summary).toBe(
+      'Restore: Add a hello page',
+    );
+  });
+
+  it('maps run errors to API errors', async () => {
+    const { c, id } = await withSite();
+    expect((await c.post(`/api/sites/${id}/runs`, { prompt: '' })).json()).toMatchObject({
+      error: 'invalid_input',
+    });
+    expect((await c.post(`/api/sites/${id}/runs`, { quickAction: 'nope' })).json()).toMatchObject({
+      error: 'invalid_input',
+      field: 'quickAction',
+    });
+    script = () => [{ delayMs: 5000 }];
+    const first = (await c.post(`/api/sites/${id}/runs`, { prompt: 'slow' })).json();
+    const busy = await c.post(`/api/sites/${id}/runs`, { prompt: 'again' });
+    expect(busy.statusCode).toBe(409);
+    expect(busy.json()).toEqual({ error: 'site_busy', by: 'alice' });
+    expect((await c.post(`/api/sites/${id}/undo`)).statusCode).toBe(409);
+    expect((await c.post(`/api/sites/${id}/runs/${first.runId}/cancel`)).json()).toEqual({
+      cancelled: true,
+    });
+    await app.agent.settle(id);
+    expect((await c.get(`/api/sites/${id}/chat`)).json().running).toBeNull();
+  });
+
+  it('keeps everything private to members', async () => {
+    const { id } = await withSite();
+    const bob = await member('bob');
+    for (const p of ['chat', 'versions', 'events'])
+      expect((await bob.get(`/api/sites/${id}/${p}`)).statusCode).toBe(404);
+    expect((await bob.post(`/api/sites/${id}/runs`, { prompt: 'x' })).statusCode).toBe(404);
+    expect((await bob.post(`/api/sites/${id}/undo`)).statusCode).toBe(404);
+  });
+
+  it('streams run events to editors', async () => {
+    const { c, id } = await withSite();
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const port = (app.server.address() as { port: number }).port;
+    const received: string[] = [];
+    const stream = await new Promise<import('node:http').IncomingMessage>((resolve, reject) => {
+      const r = request(
+        {
+          host: '127.0.0.1',
+          port,
+          path: `/api/sites/${id}/events`,
+          headers: { host: APP, cookie: [...c.jar].map(([k, v]) => `${k}=${v}`).join('; ') },
+        },
+        resolve,
+      );
+      r.on('error', reject);
+      r.end();
+    });
+    expect(stream.headers['content-type']).toContain('text/event-stream');
+    stream.setEncoding('utf8');
+    const done = new Promise<void>((resolve) => {
+      stream.on('data', (chunk: string) => {
+        for (const m of chunk.matchAll(/^event: ([\w.]+)$/gm)) received.push(m[1]!);
+        if (received.includes('run.finished')) resolve();
+      });
+    });
+    script = () => [{ text: 'hi' }];
+    await c.post(`/api/sites/${id}/runs`, { prompt: 'hello' });
+    await done;
+    stream.destroy();
+    expect(received).toEqual([
+      'ready',
+      'run.started',
+      'chat.message',
+      'run.text',
+      'chat.message',
+      'run.finished',
+    ]);
+  });
+});
+
+describe.skipIf(!url)('AI API without a provider', () => {
+  it('reports that AI is not configured', async () => {
+    const database = await createTestDatabase(url!);
+    const dataDir = await mkdtemp(path.join(tmpdir(), 'kotoba-api-noai-'));
+    const mailer = new MemoryMailer();
+    const app = await buildServer({
+      config: loadConfig({
+        BASE_DOMAIN: 'kotobacms.test',
+        DATABASE_URL: 'postgres://u:p@localhost/db',
+        SESSION_SECRET: 's'.repeat(32),
+        PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
+        DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
+        DATA_DIR: dataDir,
+      }),
+      database,
+      editorDist: '/nonexistent',
+      mailer,
+      agentProvider: null,
+    });
+    try {
+      await truncateAll(database);
+      const c = await new Client(app).boot();
+      await c.post('/api/auth/register', {
+        username: 'carol',
+        email: 'carol@example.com',
+        password: 'tangerine-violin-42',
+        acceptTerms: true,
+      });
+      await flush();
+      await c.post('/api/auth/verify-email', {
+        token: /token=([\w-]+)/.exec(mailer.last()!.text)![1],
+      });
+      const id = (
+        await c.post('/api/sites', {
+          name: 'C',
+          label: 'carol',
+          profile: 'blog',
+          palette: { presetId: 'ocean' },
+          contentLanguage: 'en',
+        })
+      ).json().site.id;
+      expect((await c.get(`/api/sites/${id}/chat`)).json().aiConfigured).toBe(false);
+      const res = await c.post(`/api/sites/${id}/runs`, { prompt: 'x' });
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toEqual({ error: 'ai_not_configured' });
+    } finally {
+      await app.close();
+      await database.close();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+});

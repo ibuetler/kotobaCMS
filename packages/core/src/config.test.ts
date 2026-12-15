@@ -27,6 +27,15 @@ describe('loadConfig', () => {
     expect(c.AI_API_KEY).toBeUndefined();
   });
 
+  it('uses the default for empty numeric values but rejects bad ones', () => {
+    const c = loadConfig({ ...valid, SITE_MAX_BYTES: '', SITE_MAX_FILE_BYTES: ' ', PORT: '8080' });
+    expect(c.SITE_MAX_BYTES).toBe(50 * 1024 * 1024);
+    expect(c.SITE_MAX_FILE_BYTES).toBe(1024 * 1024);
+    expect(c.PORT).toBe(8080);
+    expect(() => loadConfig({ ...valid, SITE_MAX_FILES: '0' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...valid, AI_MAX_STEPS: 'many' })).toThrow(ConfigError);
+  });
+
   it('lists every problem', () => {
     expect(() =>
       loadConfig({ ...valid, BASE_DOMAIN: 'not a domain', SESSION_SECRET: 'short' }),

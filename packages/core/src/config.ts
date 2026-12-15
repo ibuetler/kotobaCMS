@@ -6,7 +6,12 @@ const optionalString = z
   .string()
   .optional()
   .transform((v) => (v === undefined || v.trim() === '' ? undefined : v.trim()));
-const intWithDefault = (def: number) => z.coerce.number().int().positive().default(def);
+/** Positive integer; unset or empty (`NAME=` in .env) means the default. */
+const intWithDefault = (def: number) =>
+  z.preprocess(
+    (v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+    z.coerce.number().int().positive().default(def),
+  );
 
 /** Environment schema. Secrets live in .env only (REQUIREMENT.md §7). */
 const envSchema = z.object({
@@ -43,6 +48,17 @@ const envSchema = z.object({
   AI_MODEL: optionalString,
   AI_VISION_MODEL: optionalString,
   AI_API_KEY: optionalString,
+  /** Anthropic effort level for agent runs (low | medium | high | xhigh | max). */
+  AI_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('high'),
+  AI_MAX_STEPS: intWithDefault(40),
+  AI_RUN_TIMEOUT_SECONDS: intWithDefault(300),
+  /** Prompts per user per hour (cost and abuse limit). */
+  AI_PROMPTS_PER_HOUR: intWithDefault(60),
+
+  /** Limits for a site's draft files (REQUIREMENT.md AI-4). */
+  SITE_MAX_BYTES: intWithDefault(50 * 1024 * 1024),
+  SITE_MAX_FILE_BYTES: intWithDefault(1024 * 1024),
+  SITE_MAX_FILES: intWithDefault(500),
 
   /** Site workspaces, published snapshots and media (REQUIREMENT.md §6.4). */
   DATA_DIR: z.string().default('/data'),

@@ -6,14 +6,15 @@ import { contentTypeFor, readFileLimited, resolveFile, safeSegments } from './fi
 const MAX_INJECT_BYTES = 5 * 1024 * 1024;
 
 /**
- * Reports the current page to the editor. Sent only to the app origin, so other
- * framers learn nothing; the editor also checks `event.source`.
+ * Talks to the editor: reports the current page and scroll position, and scrolls
+ * when the editor asks (keeps the position across live refreshes, ED-3). Messages
+ * go only to the app origin, and only the app origin is obeyed.
  */
 export function navScript(appOrigin: string, prefix: string): string {
   const js = (v: string) => JSON.stringify(v).replace(/</g, '\\u003c');
   const o = js(appOrigin);
   const p = js(prefix);
-  return `<script>(function(){try{if(window.parent===window)return;var p=${p},l=location.pathname;var path=l.indexOf(p)===0?l.slice(p.length)||'/':'/';window.parent.postMessage({type:'kotoba:preview-location',path:path,title:document.title},${o});}catch(e){}})();</script>`;
+  return `<script>(function(){try{if(window.parent===window)return;var o=${o},p=${p},l=location.pathname,t=0;var path=l.indexOf(p)===0?l.slice(p.length)||'/':'/';function send(m){window.parent.postMessage(m,o);}send({type:'kotoba:preview-location',path:path,title:document.title});addEventListener('scroll',function(){if(t)return;t=setTimeout(function(){t=0;send({type:'kotoba:preview-scroll',y:Math.round(scrollY)});},150);},{passive:true});addEventListener('message',function(e){if(e.origin!==o||e.source!==window.parent)return;var d=e.data;if(d&&d.type==='kotoba:scroll-to'&&typeof d.y==='number')scrollTo(0,d.y);});}catch(e){}})();</script>`;
 }
 
 /** Puts `snippet` right before `</body>` (or at the end when there is none). */

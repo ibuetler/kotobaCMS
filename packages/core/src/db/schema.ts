@@ -290,3 +290,81 @@ export const hostnames = pgTable(
   },
   (t) => [index('hostnames_site_idx').on(t.siteId)],
 );
+
+// ---- M3: AI runs, chat, token ledger ------------------------------------------
+
+export const aiRunStatus = pgEnum('ai_run_status', ['running', 'completed', 'failed', 'cancelled']);
+export const aiRunKind = pgEnum('ai_run_kind', ['prompt', 'quick_action']);
+
+/** One AI agent run on a site (REQUIREMENT.md AI-7, AI-10). */
+export const aiRuns = pgTable(
+  'ai_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: aiRunKind('kind').notNull(),
+    quickAction: text('quick_action'),
+    prompt: text('prompt').notNull(),
+    status: aiRunStatus('status').notNull().default('running'),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    steps: integer('steps').notNull().default(0),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    toolLog: jsonb('tool_log').$type<unknown[]>().notNull().default([]),
+    commit: text('commit'),
+    error: text('error'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('ai_runs_site_idx').on(t.siteId, t.startedAt),
+    index('ai_runs_user_idx').on(t.userId, t.startedAt),
+    // Concurrency lock (ED-10): at most one running run per site.
+    uniqueIndex('ai_runs_one_running_per_site')
+      .on(t.siteId)
+      .where(sql`status = 'running'`),
+  ],
+);
+
+export const chatRole = pgEnum('chat_role', ['user', 'assistant', 'system']);
+
+/** Shared per-site chat (ED-10): every message shows its author. */
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    role: chatRole('role').notNull(),
+    content: text('content').notNull(),
+    /** Assistant messages: tool activity log and run outcome. */
+    meta: jsonb('meta').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('chat_messages_site_idx').on(t.siteId, t.createdAt)],
+);
+
+/** Every AI call, charged to a site (REQUIREMENT.md TOK-1, TOK-2). */
+export const tokenLedger = pgTable(
+  'token_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id').references(() => sites.id, { onDelete: 'set null' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+    kind: text('kind').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('token_ledger_site_idx').on(t.siteId, t.createdAt)],
+);

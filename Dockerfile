@@ -15,6 +15,7 @@ COPY apps/editor/package.json apps/editor/
 COPY apps/site-server/package.json apps/site-server/
 COPY apps/worker/package.json apps/worker/
 COPY packages/core/package.json packages/core/
+COPY packages/agent/package.json packages/agent/
 COPY packages/shared/package.json packages/shared/
 
 FROM manifests AS build
@@ -42,6 +43,8 @@ COPY --from=build /work/apps/worker/dist apps/worker/dist
 COPY --from=build /work/packages/core/drizzle packages/core/drizzle
 COPY profiles profiles
 COPY presets presets
+COPY prompts prompts
+COPY quick-actions quick-actions
 USER node
 EXPOSE 3000
 CMD ["node", "--enable-source-maps", "apps/app/dist/index.js"]

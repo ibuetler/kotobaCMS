@@ -15,6 +15,9 @@ async function main() {
     },
   });
 
+  const recovered = await app.agent.recover();
+  if (recovered) app.log.warn({ recovered }, 'rolled back AI runs interrupted by a restart');
+
   const boot = await ensureSuperadmin(database.db, {
     username: config.SUPERADMIN_USERNAME,
     email: config.SUPERADMIN_EMAIL,

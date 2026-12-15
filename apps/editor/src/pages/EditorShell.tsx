@@ -12,6 +12,9 @@ import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api, type SiteDetail } from '../api';
 import { Notice, errorText } from '../ui';
 import { normalizePath, previewSrc } from '../siteUtils';
+import { useSiteEvents } from '../editor/events';
+import { ChatPanel } from '../editor/ChatPanel';
+import { HistoryPanel } from '../editor/HistoryPanel';
 
 const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
 type Viewport = keyof typeof VIEWPORTS;
@@ -31,7 +34,8 @@ function initialChatWidth(): number {
 
 /**
  * Editor (REQUIREMENT.md §4.4, ED-1/ED-2): sandboxed draft preview on the left,
- * the AI panel on the right (prompting arrives in M3).
+ * the AI chat or version history on the right (ED-4, ED-7). The preview reloads
+ * itself after every change and keeps its scroll position (ED-3).
  */
 export function EditorShell() {
   const { siteId = '' } = useParams();
@@ -47,8 +51,14 @@ export function EditorShell() {
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [chatWidth, setChatWidth] = useState(initialChatWidth);
   const [dragging, setDragging] = useState(false);
+  const [panel, setPanel] = useState<'chat' | 'history'>('chat');
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
+  // Last scroll offset the preview reported, and the one to restore after a reload.
+  const scrollRef = useRef(0);
+  const restoreScroll = useRef<number | null>(null);
+  const previewRef = useRef<{ base: string } | null>(null);
+  const { subscribe, connected } = useSiteEvents(siteId);
 
   useEffect(() => {
     let active = true;
@@ -110,8 +120,19 @@ export function EditorShell() {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { type?: unknown; path?: unknown };
+      const data = event.data as { type?: unknown; path?: unknown; y?: unknown };
+      if (data?.type === 'kotoba:preview-scroll' && typeof data.y === 'number') {
+        scrollRef.current = Math.max(0, data.y);
+        return;
+      }
       if (data?.type !== 'kotoba:preview-location' || typeof data.path !== 'string') return;
+      const y = restoreScroll.current;
+      if (y !== null) {
+        restoreScroll.current = null;
+        // The preview's origin is opaque, so '*' is the only usable target; the
+        // message carries nothing but a number.
+        frame.current.contentWindow?.postMessage({ type: 'kotoba:scroll-to', y }, '*');
+      }
       const p = normalizePath(data.path.slice(0, 500));
       pathRef.current = p;
       setPath(p);
@@ -121,6 +142,26 @@ export function EditorShell() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  useEffect(() => {
+    previewRef.current = preview;
+  }, [preview]);
+
+  // Live refresh (ED-3): reload the current page after the AI or a history action
+  // changed the files, then scroll back to where the user was.
+  useEffect(
+    () =>
+      subscribe((event) => {
+        const changed =
+          (event.type === 'run.finished' && event.commit) || event.type === 'history.changed';
+        const current = previewRef.current;
+        if (!changed || !current) return;
+        restoreScroll.current = scrollRef.current;
+        setSrc(previewSrc(current.base, pathRef.current));
+        setReloadKey((k) => k + 1);
+      }),
+    [subscribe],
+  );
+
   function navigateTo(e: FormEvent) {
     e.preventDefault();
     if (!preview) return;
@@ -128,6 +169,7 @@ export function EditorShell() {
     pathRef.current = p;
     setPath(p);
     setPathInput(p);
+    restoreScroll.current = null;
     setSrc(previewSrc(preview.base, p));
     setReloadKey((k) => k + 1);
   }
@@ -269,16 +311,28 @@ export function EditorShell() {
         onKeyDown={onSeparatorKey}
       />
       <aside className="chat" aria-label={t('editor.chat')}>
-        <div className="messages">
-          <h2>{t('editor.chat')}</h2>
-          <p className="hint">{t('editor.chatSoon')}</p>
+        <div className="chat-tabs" role="tablist">
+          {(['chat', 'history'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={panel === p}
+              className={`btn small ${panel === p ? 'on' : ''}`}
+              onClick={() => setPanel(p)}
+            >
+              {p === 'chat' ? t('editor.chat') : t('editor.history')}
+            </button>
+          ))}
+          {!connected && <small className="muted offline">{t('editor.offline')}</small>}
         </div>
-        <form className="prompt" onSubmit={(e) => e.preventDefault()}>
-          <textarea placeholder={t('editor.promptPlaceholder')} disabled rows={3} />
-          <button type="submit" className="btn primary" disabled>
-            {t('editor.send')}
-          </button>
-        </form>
+        {/* Both stay mounted so neither misses events while hidden. */}
+        <div className="chat-body" hidden={panel !== 'chat'}>
+          <ChatPanel siteId={site.id} subscribe={subscribe} />
+        </div>
+        <div className="chat-body" hidden={panel !== 'history'}>
+          <HistoryPanel siteId={site.id} subscribe={subscribe} />
+        </div>
       </aside>
     </main>
   );

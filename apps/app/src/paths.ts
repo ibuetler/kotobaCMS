@@ -10,3 +10,6 @@ export const migrationsFolder =
 export const editorDist = process.env.EDITOR_DIST ?? path.join(repoRoot, 'apps/editor/dist');
 export const profilesDir = process.env.PROFILES_DIR ?? path.join(repoRoot, 'profiles');
 export const presetsFile = process.env.PRESETS_FILE ?? path.join(repoRoot, 'presets/colors.json');
+export const promptsDir = process.env.PROMPTS_DIR ?? path.join(repoRoot, 'prompts');
+export const quickActionsDir =
+  process.env.QUICK_ACTIONS_DIR ?? path.join(repoRoot, 'quick-actions');

@@ -1,0 +1,549 @@
+import { EventEmitter } from 'node:events';
+import { and, count, desc, eq, gte, inArray } from 'drizzle-orm';
+import {
+  checkBanned,
+  commitMessage,
+  discardChanges,
+  gitAuthor,
+  gitCommitAll,
+  hasChanges,
+  listVersions,
+  restoreVersion,
+  schema,
+  siteRepoDir,
+  uniqueViolation,
+  undoLast,
+  type AuthContext,
+  type SessionUser,
+  type SiteRow,
+} from '@kotoba/core';
+import type { AgentProvider, HistoryMessage } from './provider.js';
+import { ProviderError } from './provider.js';
+import type { PromptLibrary } from './prompts.js';
+import { runAgent, type RunOutcome } from './run.js';
+import type { Activity } from './tools.js';
+
+const { aiRuns, chatMessages, tokenLedger, users } = schema;
+
+export const PROMPT_MAX_CHARS = 8000;
+const HISTORY_MESSAGES = 10;
+const HISTORY_CHARS = 2000;
+
+export interface ChatMessageDto {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  author: { id: string; username: string } | null;
+  runId: string | null;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface RunningInfo {
+  runId: string;
+  user: { id: string; username: string } | null;
+  startedAt: string;
+}
+
+/** Events pushed to every editor of a site (SSE, ED-3/ED-10). */
+export type SiteEvent =
+  | { type: 'run.started'; run: RunningInfo; kind: string }
+  | { type: 'run.text'; runId: string; delta: string }
+  | { type: 'run.activity'; runId: string; activity: Activity }
+  | {
+      type: 'run.finished';
+      runId: string;
+      status: 'completed' | 'failed' | 'cancelled';
+      outcome: RunOutcome;
+      commit: string | null;
+    }
+  | { type: 'chat.message'; message: ChatMessageDto }
+  | { type: 'history.changed'; commit: string | null; reason: 'undo' | 'restore' };
+
+/** In-process pub/sub per site (one app instance). */
+export class SiteEvents {
+  private readonly emitter = new EventEmitter();
+  constructor() {
+    this.emitter.setMaxListeners(0);
+  }
+  emit(siteId: string, event: SiteEvent) {
+    this.emitter.emit(siteId, event);
+  }
+  subscribe(siteId: string, fn: (event: SiteEvent) => void): () => void {
+    this.emitter.on(siteId, fn);
+    return () => this.emitter.off(siteId, fn);
+  }
+}
+
+export interface SiteForRun {
+  site: SiteRow;
+  hostname: string | null;
+}
+
+export type StartError =
+  | { code: 'not_configured' }
+  | { code: 'busy'; running: RunningInfo | null }
+  | { code: 'banned' }
+  | { code: 'rate_limited' }
+  | { code: 'invalid_prompt' }
+  | { code: 'unknown_action' };
+
+export interface AgentServiceDeps {
+  ctx: AuthContext;
+  provider: AgentProvider | null;
+  prompts: PromptLibrary;
+  events: SiteEvents;
+}
+
+const OUTCOME_TEXT: Record<Exclude<RunOutcome, 'completed'>, string> = {
+  refused: 'The AI declined this request. Nothing was changed.',
+  step_limit:
+    'The request needed too many steps and was stopped. Nothing was changed; try a smaller request.',
+  truncated: 'The answer got too long and was cut off. Nothing was changed; try a smaller request.',
+  cancelled: 'Stopped. Nothing was changed.',
+  error: 'The AI could not complete this request. Nothing was changed.',
+};
+
+function providerMessage(err: Error | undefined): string | null {
+  if (!(err instanceof ProviderError)) return null;
+  switch (err.kind) {
+    case 'auth':
+      return 'The AI provider rejected the configured API key. Please tell the administrator.';
+    case 'rate_limited':
+    case 'overloaded':
+      return 'The AI provider is busy right now. Please try again in a minute.';
+    case 'unavailable':
+      return 'The AI provider could not be reached. Please try again later.';
+    default:
+      return null;
+  }
+}
+
+/** Runs AI prompts on sites: one at a time per site, committed as one version each. */
+export class AgentService {
+  private readonly active = new Map<
+    string,
+    { runId: string; controller: AbortController; done: Promise<void> }
+  >();
+  /** Sites with a manual history action (undo/restore) in progress. */
+  private readonly manual = new Set<string>();
+
+  constructor(private readonly deps: AgentServiceDeps) {}
+
+  get configured(): boolean {
+    return this.deps.provider !== null;
+  }
+
+  get quickActions() {
+    return this.deps.prompts.quickActions.map(({ id, title }) => ({ id, title }));
+  }
+
+  async running(siteId: string): Promise<RunningInfo | null> {
+    const [row] = await this.deps.ctx.db
+      .select({
+        id: aiRuns.id,
+        startedAt: aiRuns.startedAt,
+        userId: users.id,
+        username: users.username,
+      })
+      .from(aiRuns)
+      .leftJoin(users, eq(users.id, aiRuns.userId))
+      .where(and(eq(aiRuns.siteId, siteId), eq(aiRuns.status, 'running')))
+      .limit(1);
+    if (!row) return null;
+    return {
+      runId: row.id,
+      startedAt: row.startedAt.toISOString(),
+      user: row.userId ? { id: row.userId, username: row.username! } : null,
+    };
+  }
+
+  async chat(siteId: string, limit = 100): Promise<ChatMessageDto[]> {
+    const rows = await this.deps.ctx.db
+      .select({ m: chatMessages, username: users.username })
+      .from(chatMessages)
+      .leftJoin(users, eq(users.id, chatMessages.userId))
+      .where(eq(chatMessages.siteId, siteId))
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(limit);
+    return rows.reverse().map(({ m, username }) => toDto(m, username));
+  }
+
+  /** Starts a run; the work continues in the background and reports via events. */
+  async start(
+    user: SessionUser,
+    target: SiteForRun,
+    input: { prompt?: string; quickActionId?: string },
+  ): Promise<{ ok: true; runId: string } | { ok: false; error: StartError }> {
+    const { ctx, provider, prompts } = this.deps;
+    if (!provider) return { ok: false, error: { code: 'not_configured' } };
+    const siteId = target.site.id;
+
+    let prompt: string;
+    let display: string;
+    let kind: 'prompt' | 'quick_action' = 'prompt';
+    let quickAction: string | null = null;
+    if (input.quickActionId) {
+      const qa = prompts.quickAction(input.quickActionId);
+      if (!qa) return { ok: false, error: { code: 'unknown_action' } };
+      prompt = qa.prompt;
+      display = qa.title;
+      kind = 'quick_action';
+      quickAction = qa.id;
+    } else {
+      prompt = (input.prompt ?? '').trim();
+      if (!prompt || prompt.length > PROMPT_MAX_CHARS)
+        return { ok: false, error: { code: 'invalid_prompt' } };
+      display = prompt;
+      // AI-9: prompts are checked before they reach the AI.
+      if (await checkBanned(ctx.db, prompt, { context: 'ai.prompt', userId: user.id, siteId }))
+        return { ok: false, error: { code: 'banned' } };
+    }
+
+    if (!user.isSuperadmin) {
+      const since = new Date(ctx.now().getTime() - 60 * 60 * 1000);
+      const [row] = await ctx.db
+        .select({ n: count() })
+        .from(aiRuns)
+        .where(and(eq(aiRuns.userId, user.id), gte(aiRuns.startedAt, since)));
+      if ((row?.n ?? 0) >= ctx.config.AI_PROMPTS_PER_HOUR)
+        return { ok: false, error: { code: 'rate_limited' } };
+    }
+
+    if (this.manual.has(siteId)) return { ok: false, error: { code: 'busy', running: null } };
+    let runId: string;
+    try {
+      const [run] = await ctx.db
+        .insert(aiRuns)
+        .values({
+          siteId,
+          userId: user.id,
+          kind,
+          quickAction,
+          prompt,
+          provider: provider.name,
+          model: provider.model,
+          startedAt: ctx.now(),
+        })
+        .returning({ id: aiRuns.id });
+      runId = run!.id;
+    } catch (err) {
+      if (uniqueViolation(err))
+        return { ok: false, error: { code: 'busy', running: await this.running(siteId) } };
+      throw err;
+    }
+
+    const [userMsg] = await ctx.db
+      .insert(chatMessages)
+      .values({
+        siteId,
+        runId,
+        userId: user.id,
+        role: 'user',
+        content: display,
+        meta: quickAction ? { quickAction } : null,
+        createdAt: ctx.now(),
+      })
+      .returning();
+    const info: RunningInfo = {
+      runId,
+      startedAt: ctx.now().toISOString(),
+      user: { id: user.id, username: user.username },
+    };
+    this.deps.events.emit(siteId, { type: 'run.started', run: info, kind });
+    this.deps.events.emit(siteId, {
+      type: 'chat.message',
+      message: toDto(userMsg!, user.username),
+    });
+
+    const controller = new AbortController();
+    const done = this.execute({ user, target, runId, prompt, display, kind, controller }).catch(
+      (err: unknown) => {
+        ctx.log.error({ err, runId }, 'agent run crashed');
+      },
+    );
+    this.active.set(siteId, { runId, controller, done });
+    void done.finally(() => {
+      if (this.active.get(siteId)?.runId === runId) this.active.delete(siteId);
+    });
+    return { ok: true, runId };
+  }
+
+  /** Stops a running run (ED-4 stop button). */
+  cancel(siteId: string, runId: string): boolean {
+    const run = this.active.get(siteId);
+    if (!run || run.runId !== runId) return false;
+    run.controller.abort(new Error('cancelled'));
+    return true;
+  }
+
+  /** Waits for a site's current run (tests, shutdown). */
+  async settle(siteId: string): Promise<void> {
+    await this.active.get(siteId)?.done;
+  }
+
+  async shutdown(): Promise<void> {
+    for (const run of this.active.values()) run.controller.abort(new Error('shutdown'));
+    await Promise.all([...this.active.values()].map((r) => r.done));
+  }
+
+  /** After a crash or restart: fail runs that were still marked running and roll back their files. */
+  async recover(): Promise<number> {
+    const { ctx } = this.deps;
+    const stale = await ctx.db
+      .select({ id: aiRuns.id, siteId: aiRuns.siteId })
+      .from(aiRuns)
+      .where(eq(aiRuns.status, 'running'));
+    const mine = new Set([...this.active.values()].map((r) => r.runId));
+    const orphaned = stale.filter((r) => !mine.has(r.id));
+    for (const run of orphaned) {
+      await discardChanges(siteRepoDir(ctx.config.DATA_DIR, run.siteId)).catch(() => {});
+    }
+    if (orphaned.length) {
+      await ctx.db
+        .update(aiRuns)
+        .set({ status: 'failed', error: 'interrupted by a restart', finishedAt: ctx.now() })
+        .where(
+          inArray(
+            aiRuns.id,
+            orphaned.map((r) => r.id),
+          ),
+        );
+    }
+    return orphaned.length;
+  }
+
+  /**
+   * Undo or restore (ED-7). Refused while an AI run is in progress, and serialized
+   * with runs through the same lock.
+   */
+  async changeHistory(
+    user: SessionUser,
+    target: SiteForRun,
+    action: { type: 'undo' } | { type: 'restore'; commit: string },
+  ): Promise<
+    { ok: true; commit: string | null } | { ok: false; error: 'busy' | 'unknown_version' }
+  > {
+    const siteId = target.site.id;
+    if (this.manual.has(siteId) || this.active.has(siteId) || (await this.running(siteId)))
+      return { ok: false, error: 'busy' };
+    this.manual.add(siteId);
+    try {
+      const dir = siteRepoDir(this.deps.ctx.config.DATA_DIR, siteId);
+      const author = gitAuthor(this.deps.ctx, user);
+      let commit: string | null;
+      if (action.type === 'undo') {
+        commit = await undoLast(dir, author);
+      } else {
+        const versions = await listVersions(dir, 500);
+        const v = versions.find((x) => x.commit === action.commit);
+        if (!v) return { ok: false, error: 'unknown_version' };
+        commit = await restoreVersion(
+          dir,
+          v.commit,
+          commitMessage(`Restore: ${v.summary}`, {
+            'Kotoba-Kind': 'restore',
+            'Kotoba-Restored': v.commit,
+          }),
+          author,
+        );
+      }
+      this.deps.events.emit(siteId, { type: 'history.changed', commit, reason: action.type });
+      return { ok: true, commit };
+    } finally {
+      this.manual.delete(siteId);
+    }
+  }
+
+  private async history(siteId: string, beforeRunId: string): Promise<HistoryMessage[]> {
+    const rows = await this.deps.ctx.db
+      .select({ role: chatMessages.role, content: chatMessages.content, runId: chatMessages.runId })
+      .from(chatMessages)
+      .where(eq(chatMessages.siteId, siteId))
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(HISTORY_MESSAGES + 1);
+    const messages = rows
+      .filter((r) => r.runId !== beforeRunId && r.role !== 'system')
+      .reverse()
+      .map((r) => ({
+        role: r.role as 'user' | 'assistant',
+        text:
+          r.content.length > HISTORY_CHARS ? `${r.content.slice(0, HISTORY_CHARS)}…` : r.content,
+      }));
+    while (messages[0]?.role === 'assistant') messages.shift();
+    return messages;
+  }
+
+  private siteContext(target: SiteForRun): string {
+    const { site, hostname } = target;
+    const profilePrompt = this.deps.prompts.profilePrompt(site.profile);
+    return [
+      '# This site',
+      `Name: ${site.name}`,
+      `Address: ${hostname ? `https://${hostname}` : '(none yet)'}`,
+      `Starter profile: ${site.profile}`,
+      `Content language: ${site.contentLanguage}`,
+      site.description ? `Description: ${site.description}` : null,
+      profilePrompt ? `\n${profilePrompt}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private async execute(args: {
+    user: SessionUser;
+    target: SiteForRun;
+    runId: string;
+    prompt: string;
+    display: string;
+    kind: 'prompt' | 'quick_action';
+    controller: AbortController;
+  }): Promise<void> {
+    const { ctx, provider, prompts, events } = this.deps;
+    const { user, target, runId, controller } = args;
+    const siteId = target.site.id;
+    const dir = siteRepoDir(ctx.config.DATA_DIR, siteId);
+    const timeout = setTimeout(
+      () => controller.abort(new Error('timeout')),
+      ctx.config.AI_RUN_TIMEOUT_SECONDS * 1000,
+    );
+    const started = Date.now();
+
+    let result;
+    try {
+      // Never start from leftovers of an earlier crash.
+      await discardChanges(dir);
+      result = await runAgent({
+        provider: provider!,
+        system: [prompts.system, this.siteContext(target)],
+        history: await this.history(siteId, runId),
+        prompt: args.prompt,
+        maxSteps: ctx.config.AI_MAX_STEPS,
+        signal: controller.signal,
+        tools: {
+          root: dir,
+          limits: {
+            maxFileBytes: ctx.config.SITE_MAX_FILE_BYTES,
+            maxSiteBytes: ctx.config.SITE_MAX_BYTES,
+            maxFiles: ctx.config.SITE_MAX_FILES,
+          },
+          site: {
+            name: target.site.name,
+            hostnames: target.hostname ? [target.hostname] : [],
+            profile: target.site.profile,
+            contentLanguage: target.site.contentLanguage,
+            description: target.site.description,
+            palette: target.site.palette,
+          },
+        },
+        onEvent: (e) =>
+          events.emit(
+            siteId,
+            e.type === 'text'
+              ? { type: 'run.text', runId, delta: e.delta }
+              : { type: 'run.activity', runId, activity: e.activity },
+          ),
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    // One version per completed run (AI-8); anything else is rolled back (AI-7).
+    let commit: string | null = null;
+    let outcome = result.outcome;
+    try {
+      if (outcome === 'completed' && (await hasChanges(dir))) {
+        commit = await gitCommitAll(
+          dir,
+          commitMessage(args.display, { 'Kotoba-Kind': args.kind, 'Kotoba-Run': runId }),
+          gitAuthor(ctx, user),
+        );
+      } else {
+        await discardChanges(dir);
+      }
+    } catch (err) {
+      ctx.log.error({ err, runId }, 'saving the run failed');
+      await discardChanges(dir).catch(() => {});
+      outcome = 'error';
+      commit = null;
+    }
+
+    const status =
+      outcome === 'completed' ? 'completed' : outcome === 'cancelled' ? 'cancelled' : 'failed';
+    const reason =
+      controller.signal.reason instanceof Error ? controller.signal.reason.message : null;
+    const content =
+      outcome === 'completed'
+        ? result.text.trim() || (commit ? 'Done.' : 'No changes were needed.')
+        : outcome === 'cancelled' && reason === 'timeout'
+          ? 'The request took too long and was stopped. Nothing was changed.'
+          : (providerMessage(result.error) ?? OUTCOME_TEXT[outcome]);
+    if (result.error && outcome === 'error')
+      ctx.log.warn({ err: result.error, runId }, 'agent run failed');
+
+    await ctx.db
+      .update(aiRuns)
+      .set({
+        status,
+        steps: result.steps,
+        model: result.model,
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        toolLog: result.activities,
+        commit,
+        error:
+          outcome === 'completed'
+            ? null
+            : `${outcome}${result.error ? `: ${result.error.message}` : ''}`.slice(0, 1000),
+        finishedAt: ctx.now(),
+      })
+      .where(eq(aiRuns.id, runId));
+    if (result.usage.inputTokens || result.usage.outputTokens) {
+      await ctx.db.insert(tokenLedger).values({
+        siteId,
+        userId: user.id,
+        runId,
+        kind: args.kind,
+        provider: provider!.name,
+        model: result.model,
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        createdAt: ctx.now(),
+      });
+    }
+    const changed = commit ? ((await listVersions(dir, 1))[0]?.files ?? []) : [];
+    const [msg] = await ctx.db
+      .insert(chatMessages)
+      .values({
+        siteId,
+        runId,
+        userId: null,
+        role: 'assistant',
+        content,
+        meta: {
+          status,
+          outcome,
+          commit,
+          activities: result.activities,
+          changed,
+          durationMs: Date.now() - started,
+        },
+        createdAt: ctx.now(),
+      })
+      .returning();
+    events.emit(siteId, { type: 'chat.message', message: toDto(msg!, null) });
+    events.emit(siteId, { type: 'run.finished', runId, status, outcome, commit });
+  }
+}
+
+function toDto(m: typeof chatMessages.$inferSelect, username: string | null): ChatMessageDto {
+  return {
+    id: m.id,
+    role: m.role,
+    content: m.content,
+    author: m.userId && username ? { id: m.userId, username } : null,
+    runId: m.runId,
+    meta: m.meta ?? null,
+    createdAt: m.createdAt.toISOString(),
+  };
+}

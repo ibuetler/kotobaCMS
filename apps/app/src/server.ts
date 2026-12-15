@@ -11,7 +11,14 @@ import {
   type Mailer,
   ProfileCatalog,
 } from '@kotoba/core';
-import { presetsFile, profilesDir } from './paths.js';
+import { presetsFile, profilesDir, promptsDir, quickActionsDir } from './paths.js';
+import {
+  AgentService,
+  createProvider,
+  PromptLibrary,
+  SiteEvents,
+  type AgentProvider,
+} from '@kotoba/agent';
 import { apiPlugin } from './api/plugin.js';
 import { healthRoutes } from './routes/health.js';
 import { landingRoutes } from './routes/landing.js';
@@ -26,8 +33,16 @@ export interface ServerDeps {
   editorDist: string;
   mailer?: Mailer;
   catalog?: ProfileCatalog;
+  /** AI provider; undefined = from config, null = AI off. */
+  agentProvider?: AgentProvider | null;
   now?: () => Date;
   logger?: FastifyServerOptions['logger'];
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    agent: AgentService;
+  }
 }
 
 export function hostPattern(host: string): RegExp {
@@ -43,6 +58,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     trustProxy: 'loopback,linklocal,uniquelocal',
     bodyLimit: 1024 * 1024,
     disableRequestLogging: false,
+    // Server-Sent Event streams must not keep a shutdown waiting.
+    forceCloseConnections: true,
   });
 
   app.addHook('onSend', async (request, reply) => {
@@ -100,7 +117,22 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     now: deps.now,
   });
   const catalog = deps.catalog ?? new ProfileCatalog(profilesDir, presetsFile);
-  await app.register(apiPlugin, { ctx: authCtx, catalog, constraints: appHost });
+  let provider = deps.agentProvider;
+  if (provider === undefined) {
+    const created = createProvider(config);
+    provider = created.provider;
+    if (!created.provider) app.log.warn({ reason: created.reason }, 'AI editing is disabled');
+  }
+  const events = new SiteEvents();
+  const agent = new AgentService({
+    ctx: authCtx,
+    provider,
+    events,
+    prompts: new PromptLibrary({ promptsDir, quickActionsDir, profilesDir }),
+  });
+  app.decorate('agent', agent);
+  app.addHook('onClose', async () => agent.shutdown());
+  await app.register(apiPlugin, { ctx: authCtx, catalog, agent, events, constraints: appHost });
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });
   await app.register(editorRoutes, { config, editorDist: deps.editorDist, constraints: appHost });
 

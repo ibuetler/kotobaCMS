@@ -1,0 +1,271 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { t, type MessageKey } from '@kotoba/shared';
+import { ApiError, api, type Activity, type ChatMessage, type ChatState } from '../api';
+import { useSession } from '../session';
+import { Notice, errorText } from '../ui';
+import type { Subscribe } from './events';
+
+export function activityText(a: Activity): string {
+  const key = `editor.tool.${a.tool}` as MessageKey;
+  let text: string;
+  try {
+    text = t(key, { path: a.path ?? '', to: a.to ?? '' });
+  } catch {
+    text = a.tool;
+  }
+  if (text === key) text = a.tool;
+  return a.ok ? text : t('editor.tool.failed', { tool: text, error: a.error ?? '' });
+}
+
+function ActivityList({ items }: { items: Activity[] }) {
+  return (
+    <ul className="activity">
+      {items.map((a, i) => (
+        <li key={i} className={a.ok ? '' : 'failed'}>
+          {activityText(a)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Message({ m, meId }: { m: ChatMessage; meId: string }) {
+  if (m.role === 'user') {
+    const who = m.author?.id === meId ? t('editor.you') : (m.author?.username ?? '—');
+    return (
+      <li className="msg user">
+        <span className="who">{who}</span>
+        <p>{m.content}</p>
+      </li>
+    );
+  }
+  const meta = m.meta ?? {};
+  const changed = meta.changed ?? [];
+  return (
+    <li className={`msg assistant ${meta.status && meta.status !== 'completed' ? 'not-done' : ''}`}>
+      <span className="who">
+        {t('editor.ai')}
+        {meta.status === 'cancelled' && (
+          <span className="badge">{t('editor.outcome.cancelled')}</span>
+        )}
+        {meta.status === 'failed' && (
+          <span className="badge warn">{t('editor.outcome.failed')}</span>
+        )}
+      </span>
+      <p>{m.content}</p>
+      {changed.length > 0 && (
+        <p className="changed">
+          {t('editor.changed', { files: changed.map((f) => f.path).join(', ') })}
+        </p>
+      )}
+      {meta.activities && meta.activities.length > 0 && (
+        <details>
+          <summary>{t('editor.activity', { n: meta.activities.length })}</summary>
+          <ActivityList items={meta.activities} />
+        </details>
+      )}
+    </li>
+  );
+}
+
+/** AI chat (ED-4, ED-6, ED-10): shared per site, streamed, with quick actions and stop. */
+export function ChatPanel({ siteId, subscribe }: { siteId: string; subscribe: Subscribe }) {
+  const { user } = useSession();
+  const [state, setState] = useState<ChatState | null>(null);
+  const [live, setLive] = useState<{ runId: string; text: string; activities: Activity[] } | null>(
+    null,
+  );
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      api<ChatState>(`/api/sites/${encodeURIComponent(siteId)}/chat`)
+        .then((s) => active && setState(s))
+        .catch((err: unknown) => active && setError(errorText(err)));
+    void load();
+    const unsubscribe = subscribe((event) => {
+      switch (event.type) {
+        case 'ready':
+          // (Re)connected: catch up on anything missed while offline.
+          void load();
+          if (!event.running) setLive(null);
+          break;
+        case 'run.started':
+          setState((s) => s && { ...s, running: event.run });
+          setLive({ runId: event.run.runId, text: '', activities: [] });
+          break;
+        case 'run.text':
+          setLive((l) => (l && l.runId === event.runId ? { ...l, text: l.text + event.delta } : l));
+          break;
+        case 'run.activity':
+          setLive((l) =>
+            l && l.runId === event.runId
+              ? { ...l, activities: [...l.activities, event.activity] }
+              : l,
+          );
+          break;
+        case 'chat.message':
+          setState(
+            (s) =>
+              s && {
+                ...s,
+                messages: s.messages.some((m) => m.id === event.message.id)
+                  ? s.messages
+                  : [...s.messages, event.message],
+              },
+          );
+          break;
+        case 'run.finished':
+          setState((s) => s && { ...s, running: null });
+          setLive(null);
+          break;
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [siteId, subscribe]);
+
+  // Keep the newest message in view.
+  const count =
+    (state?.messages.length ?? 0) + (live?.text.length ?? 0) + (live?.activities.length ?? 0);
+  useEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [count]);
+
+  if (!user) return null;
+  if (!state) {
+    return (
+      <div className="messages">
+        {error ? (
+          <Notice kind="error">{error}</Notice>
+        ) : (
+          <p className="hint">{t('common.loading')}</p>
+        )}
+      </div>
+    );
+  }
+
+  const running = state.running;
+  const mine = running?.user?.id === user.id;
+  const busy = !!running || sending;
+
+  async function run(body: { prompt: string } | { quickAction: string }) {
+    setSending(true);
+    setError(null);
+    try {
+      await api(`/api/sites/${encodeURIComponent(siteId)}/runs`, body);
+      if ('prompt' in body) setInput('');
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'site_busy' && typeof err.data.by === 'string'
+          ? t('editor.busyOther', { user: err.data.by })
+          : errorText(err),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const prompt = input.trim();
+    if (prompt && !busy) void run({ prompt });
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+  }
+
+  function stop() {
+    if (!running) return;
+    void api(`/api/sites/${encodeURIComponent(siteId)}/runs/${running.runId}/cancel`, {}).catch(
+      (err: unknown) => setError(errorText(err)),
+    );
+  }
+
+  return (
+    <>
+      <ol className="messages chat-list" ref={list} aria-live="polite">
+        {state.messages.length === 0 && !live && (
+          <li className="hint">{state.aiConfigured ? t('editor.chatEmpty') : null}</li>
+        )}
+        {state.messages.map((m) => (
+          <Message key={m.id} m={m} meId={user.id} />
+        ))}
+        {live && (
+          <li className="msg assistant live" aria-busy="true">
+            <span className="who">
+              {t('editor.ai')} <span className="spinner" aria-hidden="true" /> {t('editor.working')}
+            </span>
+            {live.text && <p>{live.text}</p>}
+            {live.activities.length > 0 && <ActivityList items={live.activities} />}
+          </li>
+        )}
+      </ol>
+      <div className="composer">
+        {!state.aiConfigured && <Notice>{t('editor.aiOff')}</Notice>}
+        {running && !mine && (
+          <Notice>{t('editor.busyOther', { user: running.user?.username ?? '—' })}</Notice>
+        )}
+        {error && <Notice kind="error">{error}</Notice>}
+        {state.aiConfigured && (
+          <div className="quick-actions" role="group" aria-label={t('editor.quickActions')}>
+            {state.quickActions.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                className="btn small"
+                disabled={busy}
+                onClick={() => void run({ quickAction: q.id })}
+              >
+                {q.title}
+              </button>
+            ))}
+          </div>
+        )}
+        <form className="prompt" onSubmit={submit}>
+          <label className="visually-hidden" htmlFor="prompt-input">
+            {t('editor.promptPlaceholder')}
+          </label>
+          <textarea
+            id="prompt-input"
+            placeholder={t('editor.promptPlaceholder')}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onKeyDown}
+            disabled={!state.aiConfigured}
+            maxLength={8000}
+            rows={3}
+            aria-describedby="prompt-hint"
+          />
+          <div className="row prompt-actions">
+            <small id="prompt-hint" className="hint">
+              {t('editor.promptHint')}
+            </small>
+            {running && mine ? (
+              <button type="button" className="btn danger" onClick={stop}>
+                {t('editor.stop')}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="btn primary"
+                disabled={!state.aiConfigured || busy || !input.trim()}
+                aria-busy={sending || undefined}
+              >
+                {t('editor.send')}
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+    </>
+  );
+}

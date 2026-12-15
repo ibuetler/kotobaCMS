@@ -7,6 +7,7 @@ export class ApiError extends Error {
     readonly code: string,
     readonly field?: string,
     readonly until?: string,
+    readonly data: Record<string, unknown> = {},
   ) {
     super(code);
   }
@@ -49,6 +50,7 @@ export async function api<T = unknown>(path: string, body?: unknown, method?: st
       typeof data.error === 'string' ? data.error : 'unknown',
       typeof data.field === 'string' ? data.field : undefined,
       typeof data.until === 'string' ? data.until : undefined,
+      data,
     );
   }
   return data as T;
@@ -114,3 +116,60 @@ export interface SiteDetail extends SiteSummary {
 
 export type LabelCheck =
   { available: true } | { available: false; reason: 'invalid' | 'reserved' | 'taken' };
+
+export interface Activity {
+  tool: string;
+  path?: string;
+  to?: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  author: { id: string; username: string } | null;
+  runId: string | null;
+  meta: {
+    status?: 'completed' | 'failed' | 'cancelled';
+    outcome?: string;
+    commit?: string | null;
+    activities?: Activity[];
+    changed?: { status: string; path: string }[];
+    quickAction?: string;
+  } | null;
+  createdAt: string;
+}
+
+export interface RunningInfo {
+  runId: string;
+  user: { id: string; username: string } | null;
+  startedAt: string;
+}
+
+export interface ChatState {
+  messages: ChatMessage[];
+  running: RunningInfo | null;
+  quickActions: { id: string; title: string }[];
+  aiConfigured: boolean;
+}
+
+export interface SiteVersion {
+  commit: string;
+  author: string;
+  date: string;
+  summary: string;
+  kind: string | null;
+  runId: string | null;
+  files: { status: string; path: string }[];
+}
+
+export type SiteEvent =
+  | { type: 'ready'; running: RunningInfo | null }
+  | { type: 'run.started'; run: RunningInfo; kind: string }
+  | { type: 'run.text'; runId: string; delta: string }
+  | { type: 'run.activity'; runId: string; activity: Activity }
+  | { type: 'run.finished'; runId: string; status: string; outcome: string; commit: string | null }
+  | { type: 'chat.message'; message: ChatMessage }
+  | { type: 'history.changed'; commit: string | null; reason: string };

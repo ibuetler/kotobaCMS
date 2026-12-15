@@ -1,0 +1,159 @@
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  COMMIT_RE,
+  getSiteForUser,
+  listVersions,
+  siteRepoDir,
+  versionDiff,
+  type AuthContext,
+} from '@kotoba/core';
+import {
+  PROMPT_MAX_CHARS,
+  type AgentService,
+  type SiteEvent,
+  type SiteEvents,
+} from '@kotoba/agent';
+import { ApiError, parseBody, requireUser } from './http.js';
+
+const runSchema = z.union([
+  z.object({ prompt: z.string().min(1).max(PROMPT_MAX_CHARS) }).strict(),
+  z.object({ quickAction: z.string().max(40) }).strict(),
+]);
+
+const HEARTBEAT_MS = 20_000;
+/** Streams end after this long; EventSource reconnects and the session is checked again. */
+const STREAM_MAX_MS = 15 * 60_000;
+
+/** AI editing: chat, runs, live events, history (REQUIREMENT.md ED-3/4/6/7/10, AI-*). */
+export const aiRoutes: FastifyPluginAsync<{
+  ctx: AuthContext;
+  agent: AgentService;
+  events: SiteEvents;
+}> = async (app, { ctx, agent, events }) => {
+  async function memberSite(req: FastifyRequest<{ Params: { id: string } }>) {
+    const { user } = requireUser(req);
+    const found = await getSiteForUser(ctx, user, req.params.id);
+    if (!found) throw new ApiError(404, 'not_found');
+    if (found.site.status === 'suspended' && !user.isSuperadmin)
+      throw new ApiError(403, 'site_suspended');
+    return { user, found, target: { site: found.site, hostname: found.hostname } };
+  }
+
+  app.get<{ Params: { id: string } }>('/api/sites/:id/chat', async (req) => {
+    const { found } = await memberSite(req);
+    return {
+      messages: await agent.chat(found.site.id),
+      running: await agent.running(found.site.id),
+      quickActions: agent.quickActions,
+      aiConfigured: agent.configured,
+    };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sites/:id/runs', async (req, reply) => {
+    const { user, target } = await memberSite(req);
+    const body = parseBody(runSchema, req.body);
+    const result = await agent.start(
+      user,
+      target,
+      'prompt' in body ? { prompt: body.prompt } : { quickActionId: body.quickAction },
+    );
+    if (result.ok) return reply.code(202).send({ runId: result.runId });
+    switch (result.error.code) {
+      case 'not_configured':
+        throw new ApiError(503, 'ai_not_configured');
+      case 'busy':
+        throw new ApiError(409, 'site_busy', {
+          by: result.error.running?.user?.username ?? null,
+        });
+      case 'banned':
+        throw new ApiError(400, 'prompt_banned');
+      case 'rate_limited':
+        throw new ApiError(429, 'prompt_rate_limited');
+      case 'unknown_action':
+        throw new ApiError(400, 'invalid_input', { field: 'quickAction' });
+      default:
+        throw new ApiError(400, 'invalid_input', { field: 'prompt' });
+    }
+  });
+
+  app.post<{ Params: { id: string; runId: string } }>(
+    '/api/sites/:id/runs/:runId/cancel',
+    async (req) => {
+      const { found } = await memberSite(req);
+      return { cancelled: agent.cancel(found.site.id, req.params.runId) };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/api/sites/:id/versions', async (req) => {
+    const { found } = await memberSite(req);
+    return { versions: await listVersions(siteRepoDir(ctx.config.DATA_DIR, found.site.id), 100) };
+  });
+
+  app.get<{ Params: { id: string; commit: string } }>(
+    '/api/sites/:id/versions/:commit/diff',
+    async (req) => {
+      const { found } = await memberSite(req);
+      if (!COMMIT_RE.test(req.params.commit)) throw new ApiError(404, 'not_found');
+      const diff = await versionDiff(
+        siteRepoDir(ctx.config.DATA_DIR, found.site.id),
+        req.params.commit,
+      );
+      if (!diff) throw new ApiError(404, 'not_found');
+      return diff;
+    },
+  );
+
+  const historyResult = (r: Awaited<ReturnType<AgentService['changeHistory']>>) => {
+    if (r.ok) return { commit: r.commit };
+    throw r.error === 'busy'
+      ? new ApiError(409, 'site_busy', { by: null })
+      : new ApiError(404, 'not_found');
+  };
+
+  app.post<{ Params: { id: string } }>('/api/sites/:id/undo', async (req) => {
+    const { user, target } = await memberSite(req);
+    return historyResult(await agent.changeHistory(user, target, { type: 'undo' }));
+  });
+
+  app.post<{ Params: { id: string; commit: string } }>(
+    '/api/sites/:id/versions/:commit/restore',
+    async (req) => {
+      const { user, target } = await memberSite(req);
+      if (!COMMIT_RE.test(req.params.commit)) throw new ApiError(404, 'not_found');
+      return historyResult(
+        await agent.changeHistory(user, target, { type: 'restore', commit: req.params.commit }),
+      );
+    },
+  );
+
+  /** Live events for every member's editor (Server-Sent Events). */
+  app.get<{ Params: { id: string } }>('/api/sites/:id/events', async (req, reply) => {
+    const { found } = await memberSite(req);
+    const siteId = found.site.id;
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store',
+      Connection: 'keep-alive',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Accel-Buffering': 'no',
+    });
+    const send = (event: SiteEvent | { type: 'ready'; running: unknown }) => {
+      res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    };
+    const unsubscribe = events.subscribe(siteId, send);
+    const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
+    const close = () => {
+      clearInterval(heartbeat);
+      clearTimeout(limit);
+      unsubscribe();
+      if (!res.writableEnded) res.end();
+    };
+    const limit = setTimeout(close, STREAM_MAX_MS);
+    req.raw.on('close', close);
+    res.write('retry: 3000\n\n');
+    send({ type: 'ready', running: await agent.running(siteId) });
+  });
+};
