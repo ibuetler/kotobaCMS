@@ -77,10 +77,31 @@ Edit `.env`. The values that matter for a public release:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | a real mail server; without it, verification links are only written to the `app` log             |
 | `LOG_LEVEL`                                                         | `info`                                                                                           |
 
-The Traefik directory must be writable by the container user (uid 1000):
+The Traefik directory must be writable by the worker's container user, uid/gid 1000.
+On the host that is a different number when Docker runs with user-namespace remapping
+(`userns-remap` in `/etc/docker/daemon.json`; `docker info` then lists `name=userns`):
+add the start of the `dockremap` range from `/etc/subuid` to 1000.
 
 ```bash
-sudo setfacl -m u:1000:rwx "$TRAEFIK_DYNAMIC_DIR"   # or: chgrp 1000 + chmod g+w
+docker info --format '{{.SecurityOptions}}' | grep -q userns \
+  && HOST_GID=$(( $(grep '^dockremap:' /etc/subgid | cut -d: -f2) + 1000 )) \
+  || HOST_GID=1000
+echo "$HOST_GID"                                   # e.g. 101000 with userns-remap
+sudo chgrp "$HOST_GID" "$TRAEFIK_DYNAMIC_DIR"
+sudo chmod g+rwx "$TRAEFIK_DYNAMIC_DIR"
+```
+
+This uses the group, so Traefik's own files in the directory keep their owner and mode.
+Note that the worker can then write any dynamic Traefik configuration in this directory,
+not only its own `kotobacms-sites.yml`.
+
+Also check that `TRAEFIK_CERT_RESOLVER` is the resolver name from Traefik's static
+configuration (`certificatesResolvers.<name>`), and that `SMTP_HOST` is the name on the
+mail server's certificate:
+
+```bash
+echo QUIT | openssl s_client -starttls smtp -connect "$SMTP_HOST:587" \
+  -verify_hostname "$SMTP_HOST" 2>&1 | grep 'Verify return code'   # must be 0 (ok)
 ```
 
 ## 4. Start
