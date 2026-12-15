@@ -1,6 +1,12 @@
 import type { AgentProvider, HistoryMessage, ToolResult, TurnInput, Usage } from './provider.js';
 import { ProviderError } from './provider.js';
-import { executeTool, TOOL_SPECS, type Activity, type ToolContext } from './tools.js';
+import {
+  executeTool,
+  TOOL_SPECS,
+  type Activity,
+  type FeatureSuggestion,
+  type ToolContext,
+} from './tools.js';
 
 export type RunOutcome =
   /** The model finished normally. */
@@ -26,6 +32,8 @@ export interface RunResult {
   steps: number;
   /** Whether any tool changed files. */
   wrote: boolean;
+  /** Set when the agent could not help and suggested a feature request. */
+  featureSuggestion?: FeatureSuggestion;
   model: string;
   error?: Error;
 }
@@ -96,6 +104,10 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         const outcome = await executeTool(opts.tools, call.name, call.input);
         result.activities.push(outcome.activity);
         if (outcome.wrote) result.wrote = true;
+        if (call.name === 'suggest_feature_request' && !outcome.isError) {
+          const { title, details } = call.input as FeatureSuggestion;
+          result.featureSuggestion = { title: title.trim(), details: details.trim() };
+        }
         opts.onEvent?.({ type: 'activity', activity: outcome.activity });
         results.push({ id: call.id, content: outcome.content, isError: outcome.isError });
       }

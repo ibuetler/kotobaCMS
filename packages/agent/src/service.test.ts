@@ -230,6 +230,30 @@ describe.skipIf(!url)('agent service (integration)', () => {
     );
   });
 
+  it('keeps a suggested feature request on the reply', async () => {
+    script = () => [
+      {
+        toolCalls: [
+          {
+            name: 'suggest_feature_request',
+            input: { title: ' Read other websites ', details: 'Let the AI copy text from a URL.' },
+          },
+        ],
+      },
+      { text: 'I cannot open other websites. Use the button below to ask for it.' },
+    ];
+    await start('copy the text from example.org');
+    await service.settle(siteId);
+    expect(await listVersions(dir)).toHaveLength(1);
+    const reply = (await service.chat(siteId))[1]!;
+    expect(reply.meta).toMatchObject({
+      featureSuggestion: {
+        title: 'Read other websites',
+        details: 'Let the AI copy text from a URL.',
+      },
+    });
+  });
+
   it.each([
     [
       'refused',

@@ -41,7 +41,35 @@ function ActivityList({ items }: { items: Activity[] }) {
   );
 }
 
-function Message({ m, meId }: { m: ChatMessage; meId: string }) {
+/** What the request form starts with when opened from a declined AI reply. */
+export interface RequestPrefill {
+  title: string;
+  body: string;
+}
+
+function prefillFor(m: ChatMessage, asked: ChatMessage | undefined): RequestPrefill | null {
+  const s = m.meta?.featureSuggestion;
+  if (!s) return null;
+  const parts = [
+    s.details,
+    asked ? `${t('requests.prefill.asked')}\n${asked.content}` : null,
+    `${t('requests.prefill.answer')}\n${m.content}`,
+  ].filter(Boolean);
+  return { title: s.title, body: parts.join('\n\n').slice(0, 4000) };
+}
+
+function Message({
+  m,
+  meId,
+  siteId,
+  asked,
+}: {
+  m: ChatMessage;
+  meId: string;
+  siteId: string;
+  /** The member's prompt this reply answers. */
+  asked?: ChatMessage;
+}) {
   if (m.role === 'user') {
     const who = m.author?.id === meId ? t('editor.you') : (m.author?.username ?? '—');
     return (
@@ -75,6 +103,21 @@ function Message({ m, meId }: { m: ChatMessage; meId: string }) {
           {t('editor.changed', { files: changed.map((f) => f.path).join(', ') })}
         </p>
       )}
+      {(() => {
+        const prefill = prefillFor(m, asked);
+        return prefill ? (
+          <div className="request-cta">
+            <p>{t('editor.requestCta')}</p>
+            <Link
+              className="btn primary small"
+              to={`/requests?site=${encodeURIComponent(siteId)}`}
+              state={{ prefill }}
+            >
+              {t('editor.requestThis')}
+            </Link>
+          </div>
+        ) : null;
+      })()}
       {meta.activities && meta.activities.length > 0 && (
         <details>
           <summary>{t('editor.activity', { n: meta.activities.length })}</summary>
@@ -286,8 +329,18 @@ export function ChatPanel({
         {state.messages.length === 0 && !live && (
           <li className="hint">{state.aiConfigured ? t('editor.chatEmpty') : null}</li>
         )}
-        {state.messages.map((m) => (
-          <Message key={m.id} m={m} meId={user.id} />
+        {state.messages.map((m, i) => (
+          <Message
+            key={m.id}
+            m={m}
+            meId={user.id}
+            siteId={siteId}
+            asked={
+              m.role === 'assistant'
+                ? state.messages.slice(0, i).findLast((p) => p.role === 'user')
+                : undefined
+            }
+          />
         ))}
         {live && state.running && (
           <li className="msg assistant live" aria-busy="true">

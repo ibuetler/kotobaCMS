@@ -197,6 +197,8 @@ export interface ChatMessage {
     changed?: { status: string; path: string }[];
     quickAction?: string;
     attachments?: { id: string; name: string }[];
+    /** The AI could not help and proposed a feature request. */
+    featureSuggestion?: { title: string; details: string };
   } | null;
   createdAt: string;
 }

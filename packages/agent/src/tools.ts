@@ -370,7 +370,41 @@ export const TOOLS = [
       };
     },
   }),
+  def({
+    spec: {
+      name: 'suggest_feature_request',
+      description:
+        'Call this when you cannot do what the member asked because kotobaCMS or your tools do not support it (for example reading another website). It shows a "Request this feature" button under your reply, pre-filled for the kotobaCMS team. Do not call it for things you can do, or for requests you decline for policy reasons.',
+      inputSchema: obj(
+        {
+          title: str(
+            'One short sentence naming the missing capability, in the member\'s language, e.g. "Let the AI read a page from another website".',
+          ),
+          details: str('Two or three sentences: what the member wanted to do and what is missing.'),
+        },
+        ['title', 'details'],
+      ),
+    },
+    schema: z.object({
+      title: z.string().trim().min(3).max(120),
+      details: z.string().trim().min(10).max(1000),
+    }),
+    writes: false,
+    async run() {
+      return {
+        content:
+          'A "Request this feature" button is now shown under your reply. Mention it in one short sentence; do not repeat the details.',
+        activity: {},
+      };
+    },
+  }),
 ];
+
+/** What the agent proposed for the kotobaCMS team when it could not help. */
+export interface FeatureSuggestion {
+  title: string;
+  details: string;
+}
 
 export const TOOL_SPECS: ToolSpec[] = TOOLS.map((t) => t.spec);
 

@@ -560,6 +560,7 @@ export class AgentService {
           activities: result.activities,
           changed,
           durationMs: Date.now() - started,
+          ...(result.featureSuggestion ? { featureSuggestion: result.featureSuggestion } : {}),
         },
         createdAt: ctx.now(),
       })

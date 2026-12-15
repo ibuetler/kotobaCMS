@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { api, type FeatureRequest, type SiteDetail } from '../api';
+import type { RequestPrefill } from '../editor/ChatPanel';
 import { Button, Field, Notice, errorText, formatDate } from '../ui';
 
 export function RequestStatus({ status }: { status: FeatureRequest['status'] }) {
@@ -17,8 +18,10 @@ export function Requests() {
   const [params] = useSearchParams();
   const siteId = params.get('site');
   const [site, setSite] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  // Opened with "Request this feature" under an AI reply: start from the chat.
+  const prefill = (useLocation().state as { prefill?: RequestPrefill } | null)?.prefill;
+  const [title, setTitle] = useState(prefill?.title ?? '');
+  const [body, setBody] = useState(prefill?.body ?? '');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export function Requests() {
       <section className="card request-form">
         <h2>{t('requests.newTitle')}</h2>
         {sent && <Notice kind="success">{t('requests.sent')}</Notice>}
+        {prefill && !sent && <Notice kind="info">{t('requests.prefilled')}</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <form onSubmit={(e) => void submit(e)}>
           <Field
