@@ -64,6 +64,7 @@ beforeEach(async () => {
       palette: {},
     },
     media: fakeMedia,
+    web: null,
   };
 });
 

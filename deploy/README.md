@@ -56,26 +56,27 @@ chmod 600 .env
 
 Edit `.env`. The values that matter for a public release:
 
-| Setting                                                             | Value                                                                                            |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `BASE_DOMAIN`                                                       | your domain, lower case                                                                          |
-| `PUBLIC_IPV4` / `PUBLIC_IPV6`                                       | the server's public addresses (DNS verification compares against them)                           |
-| `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER`    | the names from your Traefik setup                                                                |
-| `TRAEFIK_DYNAMIC_DIR`                                               | **host path** of Traefik's file-provider directory                                               |
-| `WILDCARD_DNS`                                                      | `false`                                                                                          |
-| `POSTGRES_PASSWORD`                                                 | `openssl rand -hex 24`                                                                           |
-| `SESSION_SECRET`, `PREVIEW_TOKEN_SECRET`                            | `openssl rand -hex 32` each, different                                                           |
-| `DATA_ENCRYPTION_KEY`                                               | `openssl rand -hex 32` (back it up: it encrypts 2FA secrets)                                     |
-| `REGISTRATION`                                                      | `closed`                                                                                         |
-| `REGISTRATION_ALLOWLIST`                                            | e.g. `alice@example.com,@yourcompany.ch`                                                         |
-| `SUPERADMIN_USERNAME`, `SUPERADMIN_EMAIL`                           | your admin account                                                                               |
-| `AI_PROVIDER`                                                       | `openai` (or `anthropic`)                                                                        |
-| `AI_MODEL`                                                          | for `openai` required: a model with tool calling, image input and JSON-schema structured outputs |
-| `AI_VISION_MODEL`                                                   | optional, for image moderation; defaults to `AI_MODEL`                                           |
-| `AI_API_KEY`                                                        | the provider's API key; set a monthly budget limit in the provider's console too                 |
-| `AI_PROMPTS_PER_HOUR`                                               | lower it for a first release, e.g. `20`                                                          |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | a real mail server; without it, verification links are only written to the `app` log             |
-| `LOG_LEVEL`                                                         | `info`                                                                                           |
+| Setting                                                             | Value                                                                                               |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `BASE_DOMAIN`                                                       | your domain, lower case                                                                             |
+| `PUBLIC_IPV4` / `PUBLIC_IPV6`                                       | the server's public addresses (DNS verification compares against them)                              |
+| `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER`    | the names from your Traefik setup                                                                   |
+| `TRAEFIK_DYNAMIC_DIR`                                               | **host path** of Traefik's file-provider directory                                                  |
+| `WILDCARD_DNS`                                                      | `false`                                                                                             |
+| `POSTGRES_PASSWORD`                                                 | `openssl rand -hex 24`                                                                              |
+| `SESSION_SECRET`, `PREVIEW_TOKEN_SECRET`                            | `openssl rand -hex 32` each, different                                                              |
+| `DATA_ENCRYPTION_KEY`                                               | `openssl rand -hex 32` (back it up: it encrypts 2FA secrets)                                        |
+| `REGISTRATION`                                                      | `closed`                                                                                            |
+| `REGISTRATION_ALLOWLIST`                                            | e.g. `alice@example.com,@yourcompany.ch`                                                            |
+| `SUPERADMIN_USERNAME`, `SUPERADMIN_EMAIL`                           | your admin account                                                                                  |
+| `AI_PROVIDER`                                                       | `openai` (or `anthropic`)                                                                           |
+| `AI_MODEL`                                                          | for `openai` required: a model with tool calling, image input and JSON-schema structured outputs    |
+| `AI_VISION_MODEL`                                                   | optional, for image moderation; defaults to `AI_MODEL`                                              |
+| `AI_API_KEY`                                                        | the provider's API key; set a monthly budget limit in the provider's console too                    |
+| `AI_PROMPTS_PER_HOUR`                                               | lower it for a first release, e.g. `20`                                                             |
+| `AI_WEB_FETCH`, `AI_WEB_FETCHES_PER_HOUR`                           | the AI may read public pages a member links in a prompt (`true`, 30 per hour); `false` turns it off |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | a real mail server; without it, verification links are only written to the `app` log                |
+| `LOG_LEVEL`                                                         | `info`                                                                                              |
 
 The Traefik directory must be writable by the worker's container user, uid/gid 1000.
 On the host that is a different number when Docker runs with user-namespace remapping

@@ -84,6 +84,13 @@ const envSchema = z.object({
   AI_RUN_TIMEOUT_SECONDS: intWithDefault(300),
   /** Prompts per user per hour (cost and abuse limit). */
   AI_PROMPTS_PER_HOUR: intWithDefault(60),
+  /** Let the AI read public web pages the member links in a prompt (`fetch_page`). */
+  AI_WEB_FETCH: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  /** Web pages the AI may read per member per hour. */
+  AI_WEB_FETCHES_PER_HOUR: intWithDefault(30),
 
   /** Limits for a site's draft files (REQUIREMENT.md AI-4). */
   SITE_MAX_BYTES: intWithDefault(50 * 1024 * 1024),

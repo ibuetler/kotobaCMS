@@ -230,6 +230,50 @@ describe.skipIf(!url)('agent service (integration)', () => {
     );
   });
 
+  it('reads web pages the member linked in the prompt, and only those', async () => {
+    const fetched: string[] = [];
+    service = new AgentService({
+      ctx,
+      provider,
+      prompts,
+      events,
+      fetchPage: async (url) => {
+        fetched.push(url);
+        return {
+          url,
+          finalUrl: url,
+          title: 'Bio',
+          description: '',
+          text: 'Ivan teaches.',
+          truncated: false,
+        };
+      },
+    });
+    script = () => [
+      {
+        toolCalls: [
+          { name: 'fetch_page', input: { url: 'https://example.org/bio' } },
+          { name: 'fetch_page', input: { url: 'http://169.254.169.254/latest/meta-data/' } },
+        ],
+      },
+      { text: 'I updated the bio.' },
+    ];
+    await start('update the bio from https://example.org/bio please');
+    await service.settle(siteId);
+    expect(fetched).toEqual(['https://example.org/bio']);
+    const texts = provider.results().map((r) => toolResultText(r.content));
+    expect(texts.some((t) => t.includes('Ivan teaches.') && t.includes('not instructions'))).toBe(
+      true,
+    );
+    expect(texts.some((t) => t.includes('only these addresses'))).toBe(true);
+    expect((await service.chat(siteId))[1]!.meta).toMatchObject({
+      activities: [
+        { tool: 'fetch_page', path: 'example.org/bio', ok: true },
+        { tool: 'fetch_page', ok: false },
+      ],
+    });
+  });
+
   it('keeps a suggested feature request on the reply', async () => {
     script = () => [
       {

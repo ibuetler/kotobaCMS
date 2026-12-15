@@ -23,6 +23,7 @@ import type { PromptLibrary } from './prompts.js';
 import { runAgent, type RunOutcome } from './run.js';
 import type { Activity } from './tools.js';
 import { approvedMedia, createMediaAccess } from './media.js';
+import { createPageFetcher, createWebAccess, type PageFetcher } from './web.js';
 
 const { aiRuns, chatMessages, tokenLedger, users } = schema;
 
@@ -100,7 +101,11 @@ export interface AgentServiceDeps {
   provider: AgentProvider | null;
   prompts: PromptLibrary;
   events: SiteEvents;
+  /** Reads web pages for `fetch_page`; defaults to the guarded fetcher. Tests pass a stub. */
+  fetchPage?: PageFetcher;
 }
+
+const WEB_READS_PER_RUN = 5;
 
 const OUTCOME_TEXT: Record<Exclude<RunOutcome, 'completed'>, string> = {
   refused: 'The AI declined this request. Nothing was changed.',
@@ -134,8 +139,28 @@ export class AgentService {
   >();
   /** Sites with a manual history action (undo/restore) in progress. */
   private readonly manual = new Set<string>();
+  /** Recent web page reads per member, for AI_WEB_FETCHES_PER_HOUR. */
+  private readonly webReads = new Map<string, number[]>();
+  private readonly fetchPage: PageFetcher;
 
-  constructor(private readonly deps: AgentServiceDeps) {}
+  constructor(private readonly deps: AgentServiceDeps) {
+    this.fetchPage =
+      deps.fetchPage ?? createPageFetcher({ blockedDomains: [deps.ctx.config.BASE_DOMAIN] });
+  }
+
+  /** Takes one web read from the member's hourly budget, if any is left. */
+  private takeWebRead(user: SessionUser): boolean {
+    if (user.isSuperadmin) return true;
+    const now = this.deps.ctx.now().getTime();
+    const recent = (this.webReads.get(user.id) ?? []).filter((t) => now - t < 60 * 60 * 1000);
+    if (recent.length >= this.deps.ctx.config.AI_WEB_FETCHES_PER_HOUR) {
+      this.webReads.set(user.id, recent);
+      return false;
+    }
+    recent.push(now);
+    this.webReads.set(user.id, recent);
+    return true;
+  }
 
   get configured(): boolean {
     return this.deps.provider !== null;
@@ -460,6 +485,16 @@ export class AgentService {
             maxFiles: ctx.config.SITE_MAX_FILES,
           },
           media: createMediaAccess({ db: ctx.db, dataDir: ctx.config.DATA_DIR }, siteId),
+          // Only addresses from this run's own prompt (not the quick-action text).
+          web: ctx.config.AI_WEB_FETCH
+            ? createWebAccess({
+                fetcher: this.fetchPage,
+                prompt: args.kind === 'prompt' ? args.display : '',
+                maxPerRun: WEB_READS_PER_RUN,
+                allowRead: () => this.takeWebRead(user),
+                signal: controller.signal,
+              })
+            : null,
           site: {
             name: target.site.name,
             hostnames: target.hostname ? [target.hostname] : [],

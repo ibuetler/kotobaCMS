@@ -10,3 +10,4 @@ export * from './service.js';
 export * from './factory.js';
 export * from './moderation.js';
 export * from './media.js';
+export * from './web.js';

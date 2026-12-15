@@ -268,6 +268,7 @@ export const en = {
   'editor.tool.get_media': 'Checked image {path}',
   'editor.tool.view_media': 'Looked at image {path}',
   'editor.tool.suggest_feature_request': 'Suggested a feature request',
+  'editor.tool.fetch_page': 'Read {path}',
   'editor.attach': 'Attach images',
   'editor.attachHint': 'Drop or paste images here to attach them.',
   'editor.attachRemove': 'Remove {name}',
