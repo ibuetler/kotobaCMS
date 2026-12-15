@@ -1,26 +1,47 @@
+/* Hacking-Lab look (www.hacking-lab.com "cyber-brand"): navy and teal, violet focus. */
 :root {
   color-scheme: light dark;
-  --bg: #fbfaf7;
-  --fg: #1d1b18;
-  --muted: #6b6560;
-  --line: #e4e0d9;
+  --bg: #fafbff;
+  --fg: #18253c;
+  --muted: #4e607c;
+  --line: #d0d9e9;
   --panel: #fff;
-  --accent: #c2410c;
+  --soft: #f0f3fc;
+  --accent: #096f66;
+  --accent-hover: #07594f;
+  --on-accent: #fff;
+  --violet: #6a4bba;
+  --focus: #6b48bd;
+  --glow: #7153aa0d;
+  --danger: #a9233b;
+  --success: var(--success);
+  --warn: #a15c07;
+  --radius: 8px;
   font-family:
+    'Avenir Next',
+    'Segoe UI',
     system-ui,
     -apple-system,
-    'Segoe UI',
     Roboto,
     sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161412;
-    --fg: #f1ede7;
-    --muted: #a39d96;
-    --line: #2e2a26;
-    --panel: #1f1c19;
-    --accent: #fb923c;
+    --bg: #0c1222;
+    --fg: #f2f5fc;
+    --muted: #b0bdd1;
+    --line: #2b3951;
+    --panel: #151f34;
+    --soft: #111a2d;
+    --accent: #74e4cb;
+    --accent-hover: #99efdc;
+    --on-accent: #082b28;
+    --violet: #b6a4ff;
+    --focus: #a99aff;
+    --glow: #7153aa1f;
+    --danger: #ffb4b4;
+    --success: #86e5a8;
+    --warn: #f5c26b;
   }
 }
 * {
@@ -127,11 +148,11 @@ body,
   color: var(--muted);
 }
 .activity .failed {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .badge.warn {
-  border-color: #b45309;
-  color: #b45309;
+  border-color: var(--warn);
+  color: var(--warn);
 }
 .spinner {
   width: 0.8rem;
@@ -204,10 +225,10 @@ body,
   padding: 0.5rem;
 }
 .diff .add {
-  color: #15803d;
+  color: var(--success);
 }
 .diff .del {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .messages {
   padding: 1rem;
@@ -240,7 +261,11 @@ body,
   font: inherit;
   font-weight: 600;
   padding: 0.55rem 1rem;
-  border-radius: 0.45rem;
+  border-radius: var(--radius);
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--fg);
@@ -253,11 +278,11 @@ body,
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn.danger {
-  border-color: #dc2626;
-  color: #dc2626;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 .btn.link {
   border: 0;
@@ -267,11 +292,23 @@ body,
   font-weight: 500;
   text-decoration: underline;
 }
+.btn:not(:disabled):hover {
+  border-color: var(--focus);
+}
+.btn.primary:not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn.link:not(:disabled):hover {
+  color: var(--accent-hover);
+}
 .btn:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
 }
 .stack {
   display: grid;
@@ -304,13 +341,13 @@ a:focus-visible {
   color: var(--fg);
 }
 .field input[aria-invalid='true'] {
-  border-color: #dc2626;
+  border-color: var(--danger);
 }
 .field small.hint {
   color: var(--muted);
 }
 .field small.error {
-  color: #dc2626;
+  color: var(--danger);
 }
 .check {
   display: flex;
@@ -329,10 +366,10 @@ a:focus-visible {
   margin: 0 0 1rem;
 }
 .notice.error {
-  border-color: #dc2626;
+  border-color: var(--danger);
 }
 .notice.success {
-  border-color: #16a34a;
+  border-color: var(--success);
 }
 .muted {
   color: var(--muted);
@@ -432,8 +469,8 @@ a {
   vertical-align: middle;
 }
 .badge.on {
-  border-color: #16a34a;
-  color: #16a34a;
+  border-color: var(--success);
+  color: var(--success);
 }
 .facts {
   display: grid;
@@ -538,12 +575,12 @@ a.btn {
   padding: 0.8rem 1rem 1rem;
 }
 .badge.status-live {
-  border-color: #16a34a;
-  color: #16a34a;
+  border-color: var(--success);
+  color: var(--success);
 }
 .badge.status-suspended {
-  border-color: #dc2626;
-  color: #dc2626;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* ---- Wizard ---------------------------------------------------------------- */
@@ -715,8 +752,12 @@ a.btn {
   display: inline-flex;
   gap: 0.4rem;
   align-items: center;
-  max-width: 16rem;
+  min-width: 0;
   white-space: nowrap;
+}
+/* A long site name is shortened; the status badge next to it stays whole. */
+.site-title strong {
+  max-width: 14rem;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -750,16 +791,16 @@ a.btn {
   margin-left: -1px;
 }
 .segmented .btn:first-child {
-  border-radius: 0.35rem 0 0 0.35rem;
+  border-radius: var(--radius) 0 0 var(--radius);
 }
 .segmented .btn:last-child {
-  border-radius: 0 0.35rem 0.35rem 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 .segmented .btn.on,
 .chat-tabs .btn.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .preview-stage {
   display: grid;
@@ -918,16 +959,16 @@ a.btn {
   max-width: 12rem;
 }
 .chip.status-approved {
-  border-color: #16a34a;
+  border-color: var(--success);
 }
 .chip.status-rejected,
 .chip.status-failed,
 .chip.status-held,
 .chip.status-error {
-  border-color: #b45309;
+  border-color: var(--warn);
 }
 .chip .error {
-  color: #b45309;
+  color: var(--warn);
 }
 .row.wrap {
   flex-wrap: wrap;
@@ -1008,21 +1049,21 @@ button.badge:focus-visible {
 }
 .badge.publish-live,
 .badge.publish-entry-published {
-  border-color: #16a34a;
-  color: #16a34a;
+  border-color: var(--success);
+  color: var(--success);
 }
 .badge.publish-live.changes,
 .badge.publish-waiting_approval,
 .badge.publish-waiting_dns,
 .badge.publish-waiting_certificate,
 .badge.publish-entry-pending_approval {
-  border-color: #d97706;
-  color: #b45309;
+  border-color: var(--warn);
+  color: var(--warn);
 }
 .badge.publish-suspended,
 .badge.publish-entry-rejected {
-  border-color: #dc2626;
-  color: #dc2626;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 .publish-panel {
   display: grid;
@@ -1060,4 +1101,53 @@ button.badge:focus-visible {
 }
 .admin-publishing table td {
   vertical-align: top;
+}
+
+/* ---- Hacking-Lab typography and surfaces --------------------------------- */
+html,
+body,
+#root {
+  background: radial-gradient(ellipse at 85% 13%, var(--glow), transparent 38%), var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  font-weight: 650;
+}
+h1 {
+  letter-spacing: -0.04em;
+}
+h2 {
+  letter-spacing: -0.02em;
+}
+.bar {
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(6px);
+}
+.card,
+.notice {
+  border-radius: 12px;
+}
+.field input,
+.prompt textarea {
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.btn:not(.primary):not(.on):not(.link):not(.danger) {
+  background: var(--soft);
+}
+.page {
+  width: 100%;
+}
+.admin-tabs {
+  margin-bottom: 1.5rem;
+}
+.admin-filter {
+  margin-bottom: 1rem;
+}
+.badge {
+  white-space: nowrap;
+  flex-shrink: 0;
 }

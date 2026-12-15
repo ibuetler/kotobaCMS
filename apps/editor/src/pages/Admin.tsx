@@ -200,7 +200,7 @@ function Queue() {
 
   return (
     <section>
-      <div className="segmented" role="group" aria-label={t('admin.queue')}>
+      <div className="segmented admin-filter" role="group" aria-label={t('admin.queue')}>
         {(['open', 'resolved'] as const).map((s) => (
           <button
             key={s}
@@ -370,7 +370,7 @@ export function Admin() {
         </Notice>
       ) : (
         <>
-          <div className="segmented" role="tablist">
+          <div className="segmented admin-tabs" role="tablist">
             {TABS.map((k) => (
               <button
                 key={k}
