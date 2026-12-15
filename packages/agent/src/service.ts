@@ -63,7 +63,8 @@ export type SiteEvent =
   | { type: 'chat.message'; message: ChatMessageDto }
   | { type: 'history.changed'; commit: string | null; reason: 'undo' | 'restore' }
   /** From the worker via Postgres NOTIFY: an image finished processing or was reviewed. */
-  | { type: 'media.changed'; mediaId: string; status: string };
+  | { type: 'media.changed'; mediaId: string; status: string }
+  | { type: 'site.changed' };
 
 /** In-process pub/sub per site (one app instance). */
 export class SiteEvents {

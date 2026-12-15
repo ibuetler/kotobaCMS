@@ -21,6 +21,8 @@ import { siteRoutes } from './sites.js';
 import { aiRoutes } from './ai.js';
 import { mediaRoutes } from './media.js';
 import { adminRoutes } from './admin.js';
+import { adminPublishingRoutes } from './admin-publishing.js';
+import { publishingRoutes } from './publishing.js';
 import type { AgentService, SiteEvents } from '@kotoba/agent';
 import type { JobQueue } from '@kotoba/core';
 
@@ -102,7 +104,7 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
     return { user: await userSummary(ctx, req.auth.user), pendingMfa: false };
   });
 
-  app.get('/api/health', async () => ({ status: 'ok', milestone: 'M4' }));
+  app.get('/api/health', async () => ({ status: 'ok', milestone: 'M5' }));
 
   await app.register(authRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
@@ -110,6 +112,8 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(aiRoutes, { ctx, agent, events });
   await app.register(mediaRoutes, { ctx, jobs, events });
   await app.register(adminRoutes, { ctx, agent });
+  await app.register(publishingRoutes, { ctx, jobs, agent });
+  await app.register(adminPublishingRoutes, { ctx, jobs });
 
   app.all('/api/*', async () => {
     throw new ApiError(404, 'not_found');

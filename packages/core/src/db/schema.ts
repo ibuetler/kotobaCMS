@@ -247,6 +247,16 @@ export const sites = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /** The status to return to when a suspension is lifted (MOD-5). */
     suspendedFrom: siteStatus('suspended_from'),
+    /** When the superadmin approved the first publish (PUB-3); null = never approved. */
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    /** Under re-review: publishes wait for approval again (PUB-4). */
+    reReview: boolean('re_review').notNull().default(false),
+    /** The publish that `published/<siteId>/current` points to. */
+    livePublishN: integer('live_publish_n'),
+    /** Superadmin hid the showcase tile (LAND-2). */
+    showcaseHidden: boolean('showcase_hidden').notNull().default(false),
+    /** Last screenshot thumbnail (LAND-6). */
+    thumbnailAt: timestamp('thumbnail_at', { withTimezone: true }),
   },
   (t) => [index('sites_status_idx').on(t.status)],
 );
@@ -293,7 +303,16 @@ export const hostnames = pgTable(
     verificationToken: text('verification_token'),
     isPrimary: boolean('is_primary').notNull().default(false),
     dnsCheckedAt: timestamp('dns_checked_at', { withTimezone: true }),
+    /** Why the last DNS check failed, for the DNS queue (ADM-4). */
+    dnsError: text('dns_error'),
+    /** null (no route yet) | pending | valid | error (§3.2). */
     certStatus: text('cert_status'),
+    certCheckedAt: timestamp('cert_checked_at', { withTimezone: true }),
+    /** When a valid certificate was first seen (certificates issued last 7 days, ADM-1). */
+    certIssuedAt: timestamp('cert_issued_at', { withTimezone: true }),
+    certExpiresAt: timestamp('cert_expires_at', { withTimezone: true }),
+    certError: text('cert_error'),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('hostnames_site_idx').on(t.siteId)],
@@ -433,5 +452,42 @@ export const media = pgTable(
   (t) => [
     index('media_site_idx').on(t.siteId, t.createdAt),
     index('media_status_idx').on(t.status),
+  ],
+);
+
+// ---- M5: publishing -----------------------------------------------------------
+
+export const publishStatus = pgEnum('publish_status', [
+  'pending_approval',
+  'published',
+  'rejected',
+  'superseded',
+]);
+
+/**
+ * Publish snapshots (REQUIREMENT.md PUB-2..5). Each has an immutable export in
+ * `published/<siteId>/<n>/`; `published` rows can be rolled back to.
+ */
+export const publishes = pgTable(
+  'publishes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    n: integer('n').notNull(),
+    commit: text('commit').notNull(),
+    status: publishStatus('status').notNull(),
+    publishedBy: uuid('published_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    rejectReason: text('reject_reason'),
+    /** Approval of a site that was already live (re-review, PUB-4). */
+    reReview: boolean('re_review').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('publishes_site_n_idx').on(t.siteId, t.n),
+    index('publishes_status_idx').on(t.status),
   ],
 );

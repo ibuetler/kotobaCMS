@@ -995,3 +995,69 @@ a.btn {
   padding: 0.4rem 0.5rem;
   border-bottom: 1px solid var(--line);
 }
+
+/* ---- Publishing (M5) ----------------------------------------------------------- */
+button.badge {
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+button.badge:hover,
+button.badge:focus-visible {
+  border-color: var(--accent);
+}
+.badge.publish-live,
+.badge.publish-entry-published {
+  border-color: #16a34a;
+  color: #16a34a;
+}
+.badge.publish-live.changes,
+.badge.publish-waiting_approval,
+.badge.publish-waiting_dns,
+.badge.publish-waiting_certificate,
+.badge.publish-entry-pending_approval {
+  border-color: #d97706;
+  color: #b45309;
+}
+.badge.publish-suspended,
+.badge.publish-entry-rejected {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+.publish-panel {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  overflow-y: auto;
+  align-content: start;
+}
+.publish-panel section.card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+}
+.publish-panel h3 {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+}
+.publish-panel p {
+  margin: 0;
+}
+.admin-publishing h2 {
+  font-size: 1.1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.admin-publishing .actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.admin-publishing code.record {
+  display: block;
+  font-size: 0.8rem;
+  user-select: all;
+  white-space: nowrap;
+}
+.admin-publishing table td {
+  vertical-align: top;
+}

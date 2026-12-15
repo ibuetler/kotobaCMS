@@ -13,7 +13,14 @@ export interface MediaChangedEvent {
   status: string;
 }
 
-export async function notifySiteEvent(db: DbOrTx, siteId: string, event: MediaChangedEvent) {
+/** Publishing state of a site changed (publish, approval, DNS, certificate). */
+export interface SiteChangedEvent {
+  type: 'site.changed';
+}
+
+export type CrossProcessSiteEvent = MediaChangedEvent | SiteChangedEvent;
+
+export async function notifySiteEvent(db: DbOrTx, siteId: string, event: CrossProcessSiteEvent) {
   await db.execute(
     sql`select pg_notify(${SITE_EVENTS_CHANNEL}, ${JSON.stringify({ siteId, event })})`,
   );

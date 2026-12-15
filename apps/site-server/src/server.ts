@@ -1,6 +1,9 @@
+import { constants as zlib } from 'node:zlib';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
-import { classifyHost, t } from '@kotoba/shared';
+import compress from '@fastify/compress';
+import { classifyHost, normalizeHost, t } from '@kotoba/shared';
 import { registerPreview } from './preview.js';
+import { liveHeaders, serveLive, type SiteLookup } from './live.js';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -9,16 +12,18 @@ function notFoundPage(title: string, body: string): string {
 }
 
 /**
- * Serves published sites (by Host header) and draft previews on preview.BASE_DOMAIN.
- * Publishing arrives in M5; until then every non-preview host answers "not found".
+ * Serves published sites (by Host header, PUB-6/PUB-7) and draft previews on
+ * preview.BASE_DOMAIN (§3.4).
  */
-export function buildSiteServer(opts: {
+export async function buildSiteServer(opts: {
   baseDomain: string;
   dataDir: string;
   previewTokenSecret: string;
+  /** Host → live site; null = no live sites (every site host answers 404). */
+  lookupSite?: SiteLookup | null;
   logger?: FastifyServerOptions['logger'];
   now?: () => Date;
-}): FastifyInstance {
+}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ?? false,
     trustProxy: 'loopback,linklocal,uniquelocal',
@@ -29,9 +34,16 @@ export function buildSiteServer(opts: {
   const previewHost = `preview.${opts.baseDomain}`;
   const previewCsp = `sandbox allow-scripts allow-forms allow-popups allow-modals; frame-ancestors https://app.${opts.baseDomain}`;
 
+  await app.register(compress, {
+    encodings: ['br', 'gzip'],
+    threshold: 1024,
+    brotliOptions: { params: { [zlib.BROTLI_PARAM_QUALITY]: 5 } },
+  });
+
   app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Cache-Control', 'no-store');
+    if (!reply.hasHeader('Cache-Control') || reply.statusCode >= 500)
+      reply.header('Cache-Control', 'no-store');
     if (classifyHost(req.headers.host, opts.baseDomain) === 'preview') {
       // Drafts always run in an opaque, sandboxed origin (REQUIREMENT.md §3.4).
       reply.header('Content-Security-Policy', previewCsp);
@@ -46,6 +58,29 @@ export function buildSiteServer(opts: {
     appOrigin: `https://app.${opts.baseDomain}`,
     previewHost,
     now: opts.now,
+  });
+
+  const lookupSite = opts.lookupSite ?? null;
+  app.route({
+    method: ['GET', 'HEAD'],
+    url: '/*',
+    handler: async (req, reply) => {
+      if (!lookupSite || classifyHost(req.headers.host, opts.baseDomain) !== 'site')
+        return reply.callNotFound();
+      const site = await lookupSite(normalizeHost(req.headers.host!));
+      if (!site) return reply.callNotFound();
+      const outcome = await serveLive(req, reply, site, opts.dataDir);
+      if (outcome === 'served') return reply;
+      if (outcome === 'unavailable') {
+        liveHeaders(reply);
+        return reply
+          .code(503)
+          .header('Cache-Control', 'no-store')
+          .type('text/html; charset=utf-8')
+          .send(notFoundPage(t('site.unavailable.title'), t('site.unavailable.body')));
+      }
+      return reply.callNotFound();
+    },
   });
 
   app.setNotFoundHandler(async (req, reply) => {

@@ -17,6 +17,7 @@ import { ChatPanel } from '../editor/ChatPanel';
 import { HistoryPanel } from '../editor/HistoryPanel';
 import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
+import { PublishPanel, publishLabel, usePublishing } from '../editor/PublishPanel';
 
 const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
 type Viewport = keyof typeof VIEWPORTS;
@@ -53,7 +54,7 @@ export function EditorShell() {
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [chatWidth, setChatWidth] = useState(initialChatWidth);
   const [dragging, setDragging] = useState(false);
-  const [panel, setPanel] = useState<'chat' | 'media' | 'history'>('chat');
+  const [panel, setPanel] = useState<'chat' | 'media' | 'history' | 'publish'>('chat');
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
   // Last scroll offset the preview reported, and the one to restore after a reload.
@@ -62,6 +63,7 @@ export function EditorShell() {
   const previewRef = useRef<{ base: string } | null>(null);
   const { subscribe, connected } = useSiteEvents(siteId);
   const attachments = useAttachments(siteId, subscribe);
+  const publishing = usePublishing(siteId, subscribe);
 
   useEffect(() => {
     let active = true;
@@ -232,9 +234,22 @@ export function EditorShell() {
           </Link>
           <span className="site-title">
             <strong>{site.name}</strong>
-            <span className={`badge status-${site.status}`}>
-              {t(`site.status.${site.status}` as MessageKey)}
-            </span>
+            {publishing.publishing ? (
+              <button
+                type="button"
+                className={`badge publish-${publishing.publishing.state}${
+                  publishing.publishing.changesPending ? ' changes' : ''
+                }`}
+                title={t('publish.open')}
+                onClick={() => setPanel('publish')}
+              >
+                {publishLabel(publishing.publishing)}
+              </button>
+            ) : (
+              <span className={`badge status-${site.status}`}>
+                {t(`site.status.${site.status}` as MessageKey)}
+              </span>
+            )}
           </span>
           <form className="path-form" onSubmit={navigateTo}>
             <label className="visually-hidden" htmlFor="preview-path">
@@ -315,7 +330,7 @@ export function EditorShell() {
       />
       <aside className="chat" aria-label={t('editor.chat')}>
         <div className="chat-tabs" role="tablist">
-          {(['chat', 'media', 'history'] as const).map((p) => (
+          {(['chat', 'media', 'history', 'publish'] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -328,7 +343,9 @@ export function EditorShell() {
                 ? t('editor.chat')
                 : p === 'media'
                   ? t('editor.media')
-                  : t('editor.history')}
+                  : p === 'history'
+                    ? t('editor.history')
+                    : t('publish.tab')}
             </button>
           ))}
           {!connected && <small className="muted offline">{t('editor.offline')}</small>}
@@ -349,6 +366,9 @@ export function EditorShell() {
         </div>
         <div className="chat-body" hidden={panel !== 'history'}>
           <HistoryPanel siteId={site.id} subscribe={subscribe} />
+        </div>
+        <div className="chat-body" hidden={panel !== 'publish'}>
+          <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing} />
         </div>
       </aside>
     </main>

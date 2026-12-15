@@ -33,6 +33,20 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 
+  /** Traefik integration (REQUIREMENT.md §3.6). */
+  TRAEFIK_ENTRYPOINT: z.string().trim().min(1).default('websecure'),
+  TRAEFIK_CERT_RESOLVER: z.string().trim().min(1).default('myresolver'),
+  /** Traefik service (provider-qualified) that serves sites, set by docker-compose.yml. */
+  TRAEFIK_SITES_SERVICE: z.string().trim().min(1).default('kotoba-sites@docker'),
+  /**
+   * The generated per-site routes file inside the worker container. docker-compose.yml
+   * mounts TRAEFIK_DYNAMIC_DIR (a host path) there; unset = routes are not written.
+   */
+  TRAEFIK_ROUTES_FILE: optionalString,
+
+  /** Chromium for publish thumbnails (LAND-6); unset = no thumbnails. */
+  THUMBNAIL_CHROMIUM_PATH: optionalString,
+
   DATABASE_URL: z.string().url(),
   SESSION_SECRET: secret,
   PREVIEW_TOKEN_SECRET: secret,

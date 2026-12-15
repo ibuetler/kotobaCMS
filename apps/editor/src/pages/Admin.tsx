@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api } from '../api';
 import { Notice, errorText, formatDate } from '../ui';
+import { AdminPublishing } from './AdminPublishing';
 
 interface QueueEvent {
   id: string;
@@ -341,9 +342,9 @@ function Words() {
   );
 }
 
-/** Superadmin console, M4 part (REQUIREMENT.md ADM-5, MOD-5). */
+/** Superadmin console: moderation, publishing, banned words (REQUIREMENT.md ADM-4/5, MOD-5). */
 export function Admin() {
-  const [tab, setTab] = useState<'queue' | 'words'>('queue');
+  const [tab, setTab] = useState<'queue' | 'publishing' | 'words'>('queue');
   const [blocked, setBlocked] = useState<string | null>(null);
 
   // One probe so a missing second factor shows a clear message instead of errors.
@@ -363,7 +364,7 @@ export function Admin() {
       ) : (
         <>
           <div className="segmented" role="tablist">
-            {(['queue', 'words'] as const).map((k) => (
+            {(['queue', 'publishing', 'words'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -376,7 +377,7 @@ export function Admin() {
               </button>
             ))}
           </div>
-          {tab === 'queue' ? <Queue /> : <Words />}
+          {tab === 'queue' ? <Queue /> : tab === 'publishing' ? <AdminPublishing /> : <Words />}
         </>
       )}
     </main>

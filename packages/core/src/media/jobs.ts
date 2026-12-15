@@ -4,10 +4,27 @@ import { PgBoss } from 'pg-boss';
 export const JOBS = {
   /** Process and moderate one uploaded image: `{ mediaId }`. */
   mediaProcess: 'media-process',
+  /** Regenerate the Traefik routes file from the database: `{}`. */
+  traefikSync: 'traefik-sync',
+  /** Verify DNS of hostnames in the DNS queue: `{ hostnameId? }` (all when omitted). */
+  dnsCheck: 'dns-check',
+  /** Check the certificate of an active hostname: `{ hostnameId, attempt? }`. */
+  certCheck: 'cert-check',
+  /** Screenshot the live site for its showcase tile: `{ siteId }`. */
+  thumbnail: 'thumbnail',
+  /** Every few minutes: DNS queue, route sync and certificate sweep: `{}`. */
+  publishingTick: 'publishing-tick',
 } as const;
 
+export interface JobOptions {
+  /** Delay in seconds. */
+  startAfter?: number;
+  /** Only one queued job per key (e.g. one pending Traefik sync). */
+  singletonKey?: string;
+}
+
 export interface JobQueue {
-  send(name: string, data: Record<string, unknown>): Promise<void>;
+  send(name: string, data: Record<string, unknown>, opts?: JobOptions): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -18,8 +35,14 @@ export async function createJobQueue(databaseUrl: string): Promise<JobQueue & { 
   for (const name of Object.values(JOBS)) await boss.createQueue(name);
   return {
     boss,
-    async send(name, data) {
-      await boss.send(name, data, { retryLimit: 2, retryDelay: 30, retryBackoff: true });
+    async send(name, data, opts) {
+      await boss.send(name, data, {
+        retryLimit: 2,
+        retryDelay: 30,
+        retryBackoff: true,
+        ...(opts?.startAfter ? { startAfter: opts.startAfter } : {}),
+        ...(opts?.singletonKey ? { singletonKey: opts.singletonKey } : {}),
+      });
     },
     stop: () => boss.stop({ graceful: true, timeout: 20_000 }),
   };

@@ -30,6 +30,10 @@ ol.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 
 ol.steps li { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem; counter-increment: s; }
 ol.steps li::before { content: counter(s); display: block; font-weight: 700; color: var(--accent); font-size: 1.5rem; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
+a.tile { display: grid; gap: .25rem; text-decoration: none; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; padding-bottom: .8rem; }
+a.tile:hover, a.tile:focus-visible { border-color: var(--accent); }
+a.tile img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; display: block; border-bottom: 1px solid var(--line); margin-bottom: .4rem; }
+a.tile strong, a.tile small { padding: 0 .9rem; overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 main.narrow { max-width: 28rem; margin: 4rem auto; padding: 0 1rem; }
 form.stack { display: grid; gap: 1rem; }

@@ -209,7 +209,36 @@ export type SiteEvent =
   | { type: 'run.finished'; runId: string; status: string; outcome: string; commit: string | null }
   | { type: 'chat.message'; message: ChatMessage }
   | { type: 'history.changed'; commit: string | null; reason: string }
-  | { type: 'media.changed'; mediaId: string; status: MediaStatus | 'deleted' };
+  | { type: 'media.changed'; mediaId: string; status: MediaStatus | 'deleted' }
+  | { type: 'site.changed' };
+
+export type PublishState =
+  'unpublished' | 'waiting_approval' | 'waiting_dns' | 'waiting_certificate' | 'live' | 'suspended';
+
+export interface PublishEntry {
+  n: number;
+  status: 'pending_approval' | 'published' | 'rejected' | 'superseded';
+  commit: string;
+  at: string;
+  by: string | null;
+  rejectReason: string | null;
+  live: boolean;
+}
+
+/** GET /api/sites/:id/publishing (ED-8). */
+export interface Publishing {
+  state: PublishState;
+  siteStatus: string;
+  changesPending: boolean;
+  hostname: string | null;
+  url: string | null;
+  hostnameStatus: string | null;
+  certStatus: string | null;
+  showcaseOptIn: boolean;
+  live: { n: number; commit: string; at: string } | null;
+  pending: { n: number; commit: string; at: string; reReview: boolean } | null;
+  publishes: PublishEntry[];
+}
 
 export type MediaStatus = 'pending' | 'approved' | 'held' | 'rejected' | 'failed';
 

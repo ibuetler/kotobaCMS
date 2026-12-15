@@ -66,4 +66,37 @@ export const emails = {
       `Time: ${details.at.toISOString()} · IP address: ${details.ip} · Browser: ${details.userAgent}`,
       'If this was not you, reset your password and review your active sessions in the account settings.',
     ]),
+
+  publishApproved: (to: string, username: string, siteName: string, url: string) =>
+    build(
+      to,
+      `"${siteName}" was approved`,
+      [
+        `Hi ${username},`,
+        `Your site "${siteName}" was approved for publishing.`,
+        'It goes live as soon as its address resolves and its certificate is issued; you will get another email then.',
+      ],
+      { url, label: 'Open the editor' },
+    ),
+
+  publishRejected: (to: string, username: string, siteName: string, reason: string, url: string) =>
+    build(
+      to,
+      `"${siteName}" was not approved`,
+      [
+        `Hi ${username},`,
+        `Your request to publish "${siteName}" was not approved.`,
+        `Reason: ${reason}`,
+        'You can change the site and publish again.',
+      ],
+      { url, label: 'Open the editor' },
+    ),
+
+  siteLive: (to: string, username: string, siteName: string, url: string) =>
+    build(
+      to,
+      `"${siteName}" is live`,
+      [`Hi ${username},`, `Your site "${siteName}" is now live.`],
+      { url, label: 'Visit the site' },
+    ),
 };

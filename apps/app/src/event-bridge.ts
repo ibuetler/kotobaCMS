@@ -41,7 +41,10 @@ export function startSiteEventBridge(database: Database, events: SiteEvents, log
         if (msg.channel !== SITE_EVENTS_CHANNEL || !msg.payload) return;
         try {
           const { siteId, event } = JSON.parse(msg.payload) as { siteId: string; event: SiteEvent };
-          if (typeof siteId === 'string' && event?.type === 'media.changed')
+          if (
+            typeof siteId === 'string' &&
+            (event?.type === 'media.changed' || event?.type === 'site.changed')
+          )
             events.emit(siteId, event);
         } catch {
           // ignore malformed payloads

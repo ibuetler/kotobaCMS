@@ -8,8 +8,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fastify/compress": "^9.4.2",
     "@kotoba/core": "workspace:*",
     "@kotoba/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.9"
   }
 }

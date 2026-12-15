@@ -112,7 +112,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     );
   }
 
-  await app.register(landingRoutes, { config, constraints: landing });
+  await app.register(landingRoutes, { config, db: deps.database.db, constraints: landing });
   const authCtx = createAuthContext({
     db: deps.database.db,
     config,

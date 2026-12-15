@@ -15,7 +15,7 @@ const CSP =
   'sandbox allow-scripts allow-forms allow-popups allow-modals; frame-ancestors https://app.kotobacms.test';
 
 let dataDir: string;
-let app: ReturnType<typeof buildSiteServer>;
+let app: Awaited<ReturnType<typeof buildSiteServer>>;
 const token = (siteId = SITE, minutes = 30) =>
   createPreviewToken(
     { siteId, userId: 'u1', expiresAt: new Date(NOW.getTime() + minutes * 60_000) },
@@ -51,7 +51,7 @@ beforeAll(async () => {
   await writeFile(path.join(dataDir, 'media', SITE, 'staging', MEDIA, 'w640.webp'), 'held');
   await mkdir(path.join(dataDir, 'media', OTHER, 'variants', MEDIA), { recursive: true });
   await writeFile(path.join(dataDir, 'media', OTHER, 'variants', MEDIA, 'w640.webp'), 'other');
-  app = buildSiteServer({
+  app = await buildSiteServer({
     baseDomain: 'kotobacms.test',
     dataDir,
     previewTokenSecret: SECRET,
@@ -181,5 +181,114 @@ describe('helpers', () => {
     expect(safeSegments('/a/..')).toBeNull();
     expect(safeSegments('/a%2fb')).toBeNull();
     expect(safeSegments('/%E0%A4%A')).toBeNull();
+  });
+});
+
+describe('live sites', () => {
+  const LIVE = '77777777-2222-3333-4444-555555555555';
+  const MEDIA = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  let liveDir: string;
+  let server: Awaited<ReturnType<typeof buildSiteServer>>;
+  const sites: Record<string, { siteId: string; status: string; livePublishN: number | null }> = {
+    'shop.kotobacms.test': { siteId: LIVE, status: 'live', livePublishN: 2 },
+    'down.kotobacms.test': { siteId: LIVE, status: 'suspended', livePublishN: 2 },
+    'new.kotobacms.test': { siteId: LIVE, status: 'pending_approval', livePublishN: null },
+  };
+  const get = (host: string, url: string, headers: Record<string, string> = {}) =>
+    server.inject({ url, headers: { host, ...headers } });
+
+  beforeAll(async () => {
+    liveDir = await mkdtemp(path.join(tmpdir(), 'kotoba-live-'));
+    const root = path.join(liveDir, 'published', LIVE);
+    const snap = path.join(root, '2');
+    await mkdir(path.join(snap, 'blog'), { recursive: true });
+    await mkdir(path.join(root, '1'), { recursive: true });
+    await writeFile(path.join(root, '1', 'index.html'), 'old version');
+    await writeFile(
+      path.join(snap, 'index.html'),
+      `<html><body>${'Live home '.repeat(300)}</body></html>`,
+    );
+    await writeFile(path.join(snap, 'about.html'), '<html><body>About</body></html>');
+    await writeFile(path.join(snap, 'blog', 'index.html'), '<html><body>Blog</body></html>');
+    await writeFile(path.join(snap, '404.html'), '<html><body>Lost?</body></html>');
+    await writeFile(path.join(snap, 'style.css'), 'body{}');
+    await symlink('2', path.join(root, 'current'));
+    // The draft must never leak into the live site.
+    await mkdir(path.join(liveDir, 'sites', LIVE, 'repo'), { recursive: true });
+    await writeFile(path.join(liveDir, 'sites', LIVE, 'repo', 'draft.html'), 'draft');
+    const variants = path.join(liveDir, 'media', LIVE, 'variants', MEDIA);
+    await mkdir(variants, { recursive: true });
+    await writeFile(path.join(variants, 'w640.webp'), 'RIFFxxxxWEBP');
+    server = await buildSiteServer({
+      baseDomain: 'kotobacms.test',
+      dataDir: liveDir,
+      previewTokenSecret: SECRET,
+      lookupSite: async (host) => sites[host] ?? null,
+      now: () => NOW,
+    });
+  });
+  afterAll(async () => {
+    await server.close();
+    await rm(liveDir, { recursive: true, force: true });
+  });
+
+  it('serves the current snapshot with static-site headers', async () => {
+    const res = await get('SHOP.kotobacms.test:443', '/');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Live home');
+    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(res.headers['content-security-policy']).toBe("frame-ancestors 'self'");
+    expect(res.body).not.toContain('kotoba:preview-location');
+
+    const etag = res.headers.etag as string;
+    expect((await get('shop.kotobacms.test', '/', { 'if-none-match': etag })).statusCode).toBe(304);
+    expect((await get('shop.kotobacms.test', '/about')).body).toContain('About');
+    expect((await get('shop.kotobacms.test', '/style.css')).headers['cache-control']).toBe(
+      'public, max-age=3600',
+    );
+  });
+
+  it('compresses text responses', async () => {
+    const res = await get('shop.kotobacms.test', '/', { 'accept-encoding': 'br, gzip' });
+    expect(res.headers['content-encoding']).toBe('br');
+  });
+
+  it('redirects directories, serves 404.html and immutable media', async () => {
+    const dir = await get('shop.kotobacms.test', '/blog?x=1');
+    expect(dir.statusCode).toBe(301);
+    expect(dir.headers.location).toBe('/blog/?x=1');
+    const missing = await get('shop.kotobacms.test', '/nope');
+    expect(missing.statusCode).toBe(404);
+    expect(missing.body).toContain('Lost?');
+    const img = await get('shop.kotobacms.test', `/media/${MEDIA}/w640.webp`);
+    expect(img.statusCode).toBe(200);
+    expect(img.headers['content-type']).toBe('image/webp');
+    expect(img.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+  });
+
+  it('never serves drafts, hidden files or other snapshots by path', async () => {
+    for (const url of ['/draft.html', '/../1/index.html', '/%2e%2e/1/index.html', '/.git/config']) {
+      const res = await get('shop.kotobacms.test', url);
+      expect(res.statusCode).toBe(404);
+      expect(res.body).not.toContain('old version');
+      expect(res.body).not.toContain('draft');
+    }
+  });
+
+  it('shows a neutral page for suspended sites and 404 for unknown or unpublished ones', async () => {
+    const down = await get('down.kotobacms.test', '/');
+    expect(down.statusCode).toBe(503);
+    expect(down.body).toContain('Site unavailable');
+    expect(down.body).not.toContain('Live home');
+    for (const host of ['new.kotobacms.test', 'unknown.kotobacms.test']) {
+      const res = await get(host, '/');
+      expect(res.statusCode).toBe(404);
+      expect(res.body).toContain('Site not found');
+    }
+    // The preview host is not a site.
+    expect((await get('preview.kotobacms.test', '/')).statusCode).toBe(404);
   });
 });

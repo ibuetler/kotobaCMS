@@ -1,14 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { ConfigError, createDatabase, createJobQueue, JOBS, loadConfig } from '@kotoba/core';
+import {
+  ConfigError,
+  createDatabase,
+  createJobQueue,
+  createMailer,
+  JOBS,
+  loadConfig,
+} from '@kotoba/core';
 import { createModerator } from '@kotoba/agent';
 import { handleMediaJob } from './media/job.js';
 import { promptsDir } from './paths.js';
+import { registerPublishingJobs } from './publishing/jobs.js';
+import { createThumbnailer } from './publishing/thumbnail.js';
 
 /**
  * Background job runner (REQUIREMENT.md §6.2): image processing and moderation
- * (M4); DNS, Traefik config, exports and the rest follow in later milestones.
+ * (M4); DNS queue, certificate checks, Traefik routes and thumbnails (M5).
  */
 async function main() {
   const config = loadConfig();
@@ -48,6 +57,36 @@ async function main() {
     },
   );
 
+  const logger = {
+    info: (obj: object, msg = '') => log('info', msg, obj as Record<string, unknown>),
+    warn: (obj: object, msg = '') => log('warn', msg, obj as Record<string, unknown>),
+    error: (obj: object, msg = '') =>
+      log('error', msg, {
+        ...(obj as Record<string, unknown>),
+        err: (obj as { err?: Error }).err?.message,
+      }),
+  };
+  const thumbnailer = config.THUMBNAIL_CHROMIUM_PATH
+    ? createThumbnailer({ chromiumPath: config.THUMBNAIL_CHROMIUM_PATH, dataDir: config.DATA_DIR })
+    : null;
+  if (!thumbnailer)
+    log('warn', 'thumbnails disabled', { reason: 'THUMBNAIL_CHROMIUM_PATH is not set' });
+  if (!config.TRAEFIK_ROUTES_FILE)
+    log('warn', 'Traefik routes are not written', { reason: 'TRAEFIK_ROUTES_FILE is not set' });
+  await registerPublishingJobs({
+    boss: queue.boss,
+    deps: {
+      db: database.db,
+      config,
+      mailer: createMailer(config, logger),
+      jobs: queue,
+      log: logger,
+      now: () => new Date(),
+    },
+    thumbnailer,
+    log,
+  });
+
   let healthy = true;
   const health = createServer((req, res) => {
     if (req.url === '/healthz') {
@@ -63,6 +102,7 @@ async function main() {
     healthy = false;
     log('info', 'shutting down', { signal });
     await queue.stop();
+    await thumbnailer?.close();
     await database.close();
     health.close();
     process.exit(0);

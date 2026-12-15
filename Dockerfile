@@ -29,9 +29,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
-# git versions every site workspace (history, undo, publish snapshots).
+# git versions every site workspace (history, undo, publish snapshots);
+# Chromium renders publish thumbnails in the worker (LAND-6).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends git chromium fonts-dejavu-core fonts-liberation \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /data && chown node:node /data
 WORKDIR /app
