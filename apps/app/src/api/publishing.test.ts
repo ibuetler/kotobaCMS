@@ -362,6 +362,31 @@ describe.skipIf(!url)('publishing (integration)', () => {
     expect((await root.post(`/api/admin/publishes/${approval.id}/approve`)).statusCode).toBe(409);
   });
 
+  it("lists every member's sites for superadmins only", async () => {
+    const { c, id } = await withSite();
+    const root = await superadmin();
+    expect((await c.get('/api/admin/sites')).statusCode).toBe(403);
+    // The superadmin's own list stays theirs; the admin list has everyone's.
+    expect((await root.get('/api/sites')).json().sites).toEqual([]);
+    const res = await root.get('/api/admin/sites');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().sites).toEqual([
+      expect.objectContaining({
+        id,
+        name: 'Alice',
+        owner: 'alice',
+        hostname: HOST,
+        role: 'superadmin',
+      }),
+    ]);
+    // Deleted sites drop out.
+    await database.db
+      .update(schema.sites)
+      .set({ status: 'deleted' })
+      .where(eq(schema.sites.id, id));
+    expect((await root.get('/api/admin/sites')).json().sites).toEqual([]);
+  });
+
   it('keeps publishing to owners and the admin API to superadmins', async () => {
     const { c, id } = await withSite();
     const other = await member('bob');

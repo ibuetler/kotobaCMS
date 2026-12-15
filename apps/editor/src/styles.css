@@ -1161,3 +1161,22 @@ h2 {
   top: 0.75rem;
   right: 0.75rem;
 }
+.all-sites {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.all-sites h2 {
+  margin-bottom: 0.25rem;
+}
+.all-sites-filter {
+  display: block;
+  width: min(24rem, 100%);
+  margin: 0.5rem 0 1rem;
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+}

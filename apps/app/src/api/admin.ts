@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   approveMedia,
@@ -15,7 +15,7 @@ import type { AgentService } from '@kotoba/agent';
 import { ApiError, meta, parseBody, requireSuperadmin } from './http.js';
 import { sendImage } from './media.js';
 
-const { bannedWords, media, moderationEvents, sites, users } = schema;
+const { bannedWords, hostnames, media, moderationEvents, siteMembers, sites, users } = schema;
 
 const uuid = z.string().regex(MEDIA_ID_RE);
 const resolveSchema = z
@@ -192,6 +192,39 @@ export const adminRoutes: FastifyPluginAsync<{ ctx: AuthContext; agent: AgentSer
       details: { reason },
     });
     return { status: 'rejected' };
+  });
+
+  // ---- All sites ------------------------------------------------------------------
+
+  /** Every member's sites for the superadmin's Sites page; the editor opens any of them. */
+  app.get('/api/admin/sites', async (req) => {
+    await requireSuperadmin(ctx, req);
+    const rows = await ctx.db
+      .select({
+        site: sites,
+        hostname: hostnames.hostname,
+        owner: users.username,
+        ownerStatus: users.status,
+      })
+      .from(sites)
+      .leftJoin(siteMembers, and(eq(siteMembers.siteId, sites.id), eq(siteMembers.role, 'owner')))
+      .leftJoin(users, eq(users.id, siteMembers.userId))
+      .leftJoin(hostnames, and(eq(hostnames.siteId, sites.id), eq(hostnames.isPrimary, true)))
+      .where(and(ne(sites.status, 'deleted'), isNull(sites.deletedAt)))
+      .orderBy(desc(sites.updatedAt));
+    return {
+      sites: rows.map(({ site, hostname, owner, ownerStatus }) => ({
+        id: site.id,
+        name: site.name,
+        status: site.status,
+        profile: site.profile,
+        hostname,
+        role: 'superadmin' as const,
+        updatedAt: site.updatedAt,
+        owner,
+        ownerStatus,
+      })),
+    };
   });
 
   // ---- Suspensions (MOD-5) ----------------------------------------------------------

@@ -142,6 +142,12 @@ export interface SiteSummary {
   updatedAt: string;
 }
 
+/** A row of the superadmin's all-sites list. */
+export interface AdminSiteSummary extends SiteSummary {
+  owner: string | null;
+  ownerStatus: 'active' | 'suspended' | 'deleted' | null;
+}
+
 export interface SiteDetail extends SiteSummary {
   palette: Palette;
   contentLanguage: string;
