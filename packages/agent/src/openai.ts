@@ -36,134 +36,145 @@ export function mapOpenAIError(err: unknown): ProviderError {
   });
 }
 
-function mapStop(reason: string | null | undefined): StopKind {
-  switch (reason) {
-    case 'stop':
-      return 'end';
-    case 'tool_calls':
-      return 'tool_use';
-    case 'length':
-      return 'max_tokens';
-    case 'content_filter':
-      return 'refusal';
-    default:
-      return 'other';
+type Responses = OpenAI.Responses.Response;
+type InputItem = OpenAI.Responses.ResponseInputItem;
+
+/** Output items that go back into the next request's input, as the Responses API expects. */
+const REPLAYED_ITEMS = new Set(['message', 'reasoning', 'function_call']);
+
+function mapStop(res: Responses, hasToolCalls: boolean): StopKind {
+  if (res.status === 'incomplete') {
+    switch (res.incomplete_details?.reason) {
+      case 'max_output_tokens':
+        return 'max_tokens';
+      case 'content_filter':
+        return 'refusal';
+      default:
+        return 'other';
+    }
   }
+  if (res.status !== 'completed') return 'other';
+  if (hasToolCalls) return 'tool_use';
+  const refused = res.output.some(
+    (item) => item.type === 'message' && item.content.some((c) => c.type === 'refusal'),
+  );
+  return refused ? 'refusal' : 'end';
 }
 
-class OpenAIConversation implements AgentConversation {
-  private readonly messages: OpenAI.Chat.ChatCompletionMessageParam[];
+/**
+ * One agent conversation on the Responses API. Chat Completions rejects function
+ * tools on reasoning models, so the agent uses /v1/responses. Nothing is stored at
+ * OpenAI (store: false): the full item list, encrypted reasoning included, is sent
+ * again with every turn.
+ */
+export class OpenAIConversation implements AgentConversation {
+  private readonly input: InputItem[];
+  private readonly instructions: string;
 
   constructor(
-    private readonly client: OpenAI,
+    private readonly client: Pick<OpenAI, 'responses'>,
     private readonly model: string,
-    private readonly tools: OpenAI.Chat.ChatCompletionTool[],
+    private readonly tools: OpenAI.Responses.FunctionTool[],
     system: string[],
     history: { role: 'user' | 'assistant'; text: string }[],
   ) {
-    this.messages = [
-      { role: 'system', content: system.join('\n\n') },
-      ...history.map((m) => ({ role: m.role, content: m.text })),
-    ];
+    this.instructions = system.join('\n\n');
+    this.input = history.map((m) => ({ type: 'message', role: m.role, content: m.text }));
   }
 
   async next(input: TurnInput, opts: TurnOptions): Promise<TurnResult> {
-    if ('userText' in input) this.messages.push({ role: 'user', content: input.userText });
+    if ('userText' in input)
+      this.input.push({ type: 'message', role: 'user', content: input.userText });
     else {
-      // Tool messages carry text only: images follow in one user message.
-      const images: OpenAI.Chat.ChatCompletionContentPart[] = [];
+      // Tool outputs carry text only: images follow in one user message.
+      const images: OpenAI.Responses.ResponseInputImage[] = [];
       for (const r of input.toolResults) {
         const text = toolResultText(r.content);
-        this.messages.push({
-          role: 'tool',
-          tool_call_id: r.id,
-          content: r.isError ? `ERROR: ${text}` : text,
+        this.input.push({
+          type: 'function_call_output',
+          call_id: r.id,
+          output: r.isError ? `ERROR: ${text}` : text,
         });
         if (typeof r.content !== 'string')
           for (const b of r.content)
             if (b.type === 'image')
               images.push({
-                type: 'image_url',
-                image_url: { url: `data:${b.mediaType};base64,${b.data}` },
+                type: 'input_image',
+                detail: 'auto',
+                image_url: `data:${b.mediaType};base64,${b.data}`,
               });
       }
       if (images.length)
-        this.messages.push({
+        this.input.push({
+          type: 'message',
           role: 'user',
-          content: [{ type: 'text', text: 'Images returned by view_media:' }, ...images],
+          content: [{ type: 'input_text', text: 'Images returned by view_media:' }, ...images],
         });
     }
 
     try {
-      const stream = await this.client.chat.completions.create(
+      const stream = await this.client.responses.create(
         {
           model: this.model,
-          messages: this.messages,
+          instructions: this.instructions,
+          input: this.input,
           tools: this.tools,
-          max_completion_tokens: MAX_OUTPUT_TOKENS,
+          max_output_tokens: MAX_OUTPUT_TOKENS,
+          store: false,
+          include: ['reasoning.encrypted_content'],
           stream: true,
-          stream_options: { include_usage: true },
         },
         { signal: opts.signal },
       );
       let text = '';
-      let finish: string | null | undefined;
-      let model = this.model;
-      const usage = { inputTokens: 0, outputTokens: 0 };
-      const calls = new Map<number, { id: string; name: string; args: string }>();
-      for await (const chunk of stream) {
-        model = chunk.model || model;
-        if (chunk.usage) {
-          usage.inputTokens = chunk.usage.prompt_tokens;
-          usage.outputTokens = chunk.usage.completion_tokens;
-        }
-        const choice = chunk.choices[0];
-        if (!choice) continue;
-        if (choice.finish_reason) finish = choice.finish_reason;
-        const delta = choice.delta;
-        if (delta?.content) {
-          text += delta.content;
-          opts.onText?.(delta.content);
-        }
-        for (const tc of delta?.tool_calls ?? []) {
-          const cur = calls.get(tc.index) ?? { id: '', name: '', args: '' };
-          if (tc.id) cur.id = tc.id;
-          if (tc.function?.name) cur.name += tc.function.name;
-          if (tc.function?.arguments) cur.args += tc.function.arguments;
-          calls.set(tc.index, cur);
+      let final: Responses | undefined;
+      for await (const event of stream) {
+        switch (event.type) {
+          case 'response.output_text.delta':
+            text += event.delta;
+            opts.onText?.(event.delta);
+            break;
+          case 'response.completed':
+          case 'response.incomplete':
+            final = event.response;
+            break;
+          case 'response.failed':
+            throw new ProviderError(
+              'unknown',
+              event.response.error?.message ?? 'The AI provider failed to answer.',
+            );
+          case 'error':
+            throw new ProviderError('unknown', event.message);
         }
       }
-      const ordered = [...calls.entries()].sort(([a], [b]) => a - b).map(([, c]) => c);
-      this.messages.push({
-        role: 'assistant',
-        content: text || null,
-        ...(ordered.length
-          ? {
-              tool_calls: ordered.map((c) => ({
-                id: c.id,
-                type: 'function' as const,
-                function: { name: c.name, arguments: c.args },
-              })),
-            }
-          : {}),
-      });
+      if (!final) throw new ProviderError('unknown', 'The AI provider ended the stream early.');
+
+      for (const item of final.output)
+        if (REPLAYED_ITEMS.has(item.type)) this.input.push(item as InputItem);
+      const calls = final.output.filter(
+        (item): item is OpenAI.Responses.ResponseFunctionToolCall => item.type === 'function_call',
+      );
       return {
-        stop: mapStop(finish),
+        stop: mapStop(final, calls.length > 0),
         text,
-        model,
-        usage,
-        toolCalls: ordered.map((c) => {
+        model: final.model || this.model,
+        usage: {
+          inputTokens: final.usage?.input_tokens ?? 0,
+          outputTokens: final.usage?.output_tokens ?? 0,
+        },
+        toolCalls: calls.map((c) => {
           let parsed: unknown;
           try {
-            parsed = JSON.parse(c.args || '{}');
+            parsed = JSON.parse(c.arguments || '{}');
           } catch {
-            parsed = { __invalid_json__: c.args };
+            parsed = { __invalid_json__: c.arguments };
           }
-          return { id: c.id, name: c.name, input: parsed };
+          return { id: c.call_id, name: c.name, input: parsed };
         }),
       };
     } catch (err) {
       if (opts.signal.aborted) throw new ProviderError('aborted', 'aborted', { cause: err });
+      if (err instanceof ProviderError) throw err;
       throw mapOpenAIError(err);
     }
   }
@@ -188,9 +199,12 @@ export class OpenAIProvider implements AgentProvider {
     history: { role: 'user' | 'assistant'; text: string }[];
     tools: ToolSpec[];
   }): AgentConversation {
-    const tools: OpenAI.Chat.ChatCompletionTool[] = opts.tools.map((t) => ({
+    const tools: OpenAI.Responses.FunctionTool[] = opts.tools.map((t) => ({
       type: 'function',
-      function: { name: t.name, description: t.description, parameters: t.inputSchema },
+      name: t.name,
+      description: t.description,
+      parameters: t.inputSchema,
+      strict: false,
     }));
     return new OpenAIConversation(this.client, this.model, tools, opts.system, opts.history);
   }
