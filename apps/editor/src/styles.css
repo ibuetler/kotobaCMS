@@ -1,6 +1,33 @@
-/* Hacking-Lab look (www.hacking-lab.com "cyber-brand"): navy and teal, violet focus. */
+/* Hacking-Lab look (www.hacking-lab.com "cyber-brand"): navy and teal, violet focus.
+   Dark is the default; <html data-theme="light"> switches to light (see theme.tsx). */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
+  --bg: #0c1222;
+  --fg: #f2f5fc;
+  --muted: #b0bdd1;
+  --line: #2b3951;
+  --panel: #151f34;
+  --soft: #111a2d;
+  --accent: #74e4cb;
+  --accent-hover: #99efdc;
+  --on-accent: #082b28;
+  --violet: #b6a4ff;
+  --focus: #a99aff;
+  --glow: #7153aa1f;
+  --danger: #ffb4b4;
+  --success: #86e5a8;
+  --warn: #f5c26b;
+  --radius: 8px;
+  font-family:
+    'Avenir Next',
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    Roboto,
+    sans-serif;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
   --bg: #fafbff;
   --fg: #18253c;
   --muted: #4e607c;
@@ -14,35 +41,8 @@
   --focus: #6b48bd;
   --glow: #7153aa0d;
   --danger: #a9233b;
-  --success: var(--success);
+  --success: #15803d;
   --warn: #a15c07;
-  --radius: 8px;
-  font-family:
-    'Avenir Next',
-    'Segoe UI',
-    system-ui,
-    -apple-system,
-    Roboto,
-    sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c1222;
-    --fg: #f2f5fc;
-    --muted: #b0bdd1;
-    --line: #2b3951;
-    --panel: #151f34;
-    --soft: #111a2d;
-    --accent: #74e4cb;
-    --accent-hover: #99efdc;
-    --on-accent: #082b28;
-    --violet: #b6a4ff;
-    --focus: #a99aff;
-    --glow: #7153aa1f;
-    --danger: #ffb4b4;
-    --success: #86e5a8;
-    --warn: #f5c26b;
-  }
 }
 * {
   box-sizing: border-box;
@@ -1150,4 +1150,14 @@ h2 {
 .badge {
   white-space: nowrap;
   flex-shrink: 0;
+}
+.theme-toggle {
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.35rem 0.5rem;
+}
+.auth-page .theme-toggle {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
 }

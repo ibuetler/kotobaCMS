@@ -12,6 +12,7 @@ import {
 } from 'react-router';
 import { t } from '@kotoba/shared';
 import { safeNext } from './nav';
+import { ThemeToggle } from './theme';
 import { SessionProvider, useSession } from './session';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
@@ -58,6 +59,7 @@ function Shell() {
           <NavLink to="/account">{t('nav.account')}</NavLink>
           {user?.isSuperadmin && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
           <span className="muted">{user?.username}</span>
+          <ThemeToggle />
           <button
             type="button"
             className="btn link"

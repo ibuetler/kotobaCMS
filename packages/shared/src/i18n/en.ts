@@ -47,6 +47,8 @@ export const en = {
   'nav.account': 'Account',
   'nav.logout': 'Log out',
   'nav.admin': 'Admin',
+  'theme.toLight': 'Switch to light mode',
+  'theme.toDark': 'Switch to dark mode',
   'common.loading': 'Loading…',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
