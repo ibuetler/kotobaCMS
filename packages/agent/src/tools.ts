@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import { isHiddenSegment } from '@kotoba/core';
 import type { JsonSchema, ToolContentBlock, ToolSpec } from './provider.js';
 import {
   checkExtension,
@@ -86,8 +87,9 @@ const MAX_LIST = 1000;
 async function walkFiles(dir: string, prefix = ''): Promise<{ path: string; size: number }[]> {
   const out: { path: string; size: number }[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.')) continue; // .git and friends are invisible
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    // .git and friends are invisible; a root .well-known folder is site content.
+    if (isHiddenSegment(entry.name, rel.split('/').length - 1)) continue;
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...(await walkFiles(abs, rel)));
     else if (entry.isFile()) out.push({ path: rel, size: (await stat(abs)).size });

@@ -181,6 +181,12 @@ describe('helpers', () => {
     expect(safeSegments('/a/..')).toBeNull();
     expect(safeSegments('/a%2fb')).toBeNull();
     expect(safeSegments('/%E0%A4%A')).toBeNull();
+    // Only a root .well-known folder is served (RFC 8615); other dot paths stay hidden.
+    expect(safeSegments('/.well-known/security.txt')).toEqual(['.well-known', 'security.txt']);
+    expect(safeSegments('/%2Ewell-known/security.txt')).toEqual(['.well-known', 'security.txt']);
+    expect(safeSegments('/a/.well-known/x.txt')).toBeNull();
+    expect(safeSegments('/.well-known/.env')).toBeNull();
+    expect(safeSegments('/.git/config')).toBeNull();
   });
 });
 

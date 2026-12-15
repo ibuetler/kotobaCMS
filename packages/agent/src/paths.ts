@@ -1,5 +1,6 @@
 import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { isHiddenSegment, WELL_KNOWN_DIR } from '@kotoba/core';
 
 /** File types an AI-written site may contain (REQUIREMENT.md AI-4). */
 export const ALLOWED_EXTENSIONS = new Set([
@@ -41,7 +42,8 @@ const SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
  * Validates a model-supplied site path and returns it normalized ("a/b.html").
- * Rejects absolute paths, `..`, hidden or system segments (`.git`, `.kotoba`),
+ * Rejects absolute paths, `..`, hidden or system segments (`.git`, `.kotoba`;
+ * only a root `.well-known` folder is allowed),
  * backslashes and unusual characters. `''` means the site root (for listing).
  */
 export function normalizeSitePath(input: unknown, opts: { allowRoot?: boolean } = {}): string {
@@ -57,11 +59,14 @@ export function normalizeSitePath(input: unknown, opts: { allowRoot?: boolean } 
     throw new PathError('a file path is required');
   }
   const segments = p.split('/');
-  for (const seg of segments) {
+  for (const [i, seg] of segments.entries()) {
     if (seg === '') throw new PathError('empty path segment');
     if (seg === '..' || seg === '.') throw new PathError('".." and "." are not allowed in paths');
-    if (seg.startsWith('.')) throw new PathError('hidden and system paths are not allowed');
-    if (!SEGMENT_RE.test(seg))
+    if (isHiddenSegment(seg, i))
+      throw new PathError(
+        `hidden and system paths are not allowed (only a root "${WELL_KNOWN_DIR}" folder)`,
+      );
+    if (seg !== WELL_KNOWN_DIR && !SEGMENT_RE.test(seg))
       throw new PathError(`invalid file name "${seg}": use letters, digits, ".", "_" and "-"`);
   }
   if (segments.length > 12) throw new PathError('path is nested too deeply');

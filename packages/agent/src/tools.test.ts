@@ -78,6 +78,7 @@ describe('normalizeSitePath', () => {
     ['about.html', 'about.html'],
     ['./posts/a.html', 'posts/a.html'],
     ['assets/', 'assets'],
+    ['.well-known/security.txt', '.well-known/security.txt'],
   ])('%s -> %s', (input, out) => expect(normalizeSitePath(input)).toBe(out));
 
   it.each([
@@ -89,6 +90,9 @@ describe('normalizeSitePath', () => {
     '.git/config',
     'a/.env',
     '.kotoba/x',
+    'a/.well-known/security.txt',
+    '.well-known/.secret',
+    '.well-knownx/a.txt',
     'a//b',
     'a b.html',
     '',
@@ -108,6 +112,16 @@ describe('agent tools stay inside the workspace', () => {
     expect(r.content).toContain('index.html');
     expect(r.content).toContain('assets/site.css');
     expect(r.content).not.toMatch(/\.git|link|outside|other/);
+  });
+
+  it('writes and lists a root .well-known folder', async () => {
+    const w = await run('write_file', {
+      path: '.well-known/security.txt',
+      content: 'Contact: mailto:security@example.com\n',
+    });
+    expect(w.isError).toBe(false);
+    expect((await run('list_files', {})).content).toContain('.well-known/security.txt');
+    expect((await run('write_file', { path: '.git/x.txt', content: 'x' })).isError).toBe(true);
   });
 
   it('reads and edits files', async () => {

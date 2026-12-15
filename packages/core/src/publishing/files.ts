@@ -31,6 +31,16 @@ export const contentTypeFor = (file: string) =>
   CONTENT_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 
 /**
+ * The one dot folder a site may contain, and only at its root (RFC 8615):
+ * `/.well-known/security.txt` and friends. Every other dot path stays hidden.
+ */
+export const WELL_KNOWN_DIR = '.well-known';
+
+/** Whether segment `seg` at position `index` is hidden (a dot name other than root `.well-known`). */
+export const isHiddenSegment = (seg: string, index: number) =>
+  seg.startsWith('.') && !(index === 0 && seg === WELL_KNOWN_DIR);
+
+/**
  * Splits a URL path below a site root into safe segments, or null when it could
  * escape the root or touch hidden files (`.git`, `.env`, …). Accepts the raw
  * (still percent-encoded) path.
@@ -45,7 +55,8 @@ export function safeSegments(rawPath: string): string[] | null {
     } catch {
       return null;
     }
-    if (seg.startsWith('.') || /[\\/\0]/.test(seg) || seg.length > 255) return null;
+    if (isHiddenSegment(seg, segments.length) || /[\\/\0]/.test(seg) || seg.length > 255)
+      return null;
     segments.push(seg);
   }
   return segments.length > 32 ? null : segments;
