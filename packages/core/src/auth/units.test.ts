@@ -3,7 +3,7 @@ import { SecretBox } from './secretbox.js';
 import { base32Decode, base32Encode, otpauthUri, totpCode, totpStep, verifyTotp } from './totp.js';
 import { checkPasswordPolicy, checkUsername, isValidEmail } from './policy.js';
 import { matchBanned, normalizeForMatching } from './banned.js';
-import { lockDuration } from './accounts.js';
+import { lockDuration, registrationAllowed } from './accounts.js';
 
 describe('SecretBox', () => {
   const box = new SecretBox('ab'.repeat(32));
@@ -99,5 +99,26 @@ describe('lockout', () => {
     expect(lockDuration(5)).toBe(60_000);
     expect(lockDuration(6)).toBe(120_000);
     expect(lockDuration(20)).toBe(3_600_000);
+  });
+});
+
+describe('registrationAllowed', () => {
+  const closed = (list: string[]) => ({
+    REGISTRATION: 'closed' as const,
+    REGISTRATION_ALLOWLIST: list,
+  });
+  it('lets everyone in when open', () => {
+    expect(
+      registrationAllowed({ REGISTRATION: 'open', REGISTRATION_ALLOWLIST: [] }, 'a@x.ch'),
+    ).toBe(true);
+  });
+  it('allows only listed addresses and domains when closed', () => {
+    const cfg = closed(['alice@example.com', '@team.example']);
+    expect(registrationAllowed(cfg, 'alice@example.com')).toBe(true);
+    expect(registrationAllowed(cfg, 'bob@team.example')).toBe(true);
+    expect(registrationAllowed(cfg, 'bob@example.com')).toBe(false);
+    expect(registrationAllowed(cfg, 'eve@evilteam.example')).toBe(false);
+    expect(registrationAllowed(cfg, 'eve@sub.team.example')).toBe(false);
+    expect(registrationAllowed(closed([]), 'alice@example.com')).toBe(false);
   });
 });

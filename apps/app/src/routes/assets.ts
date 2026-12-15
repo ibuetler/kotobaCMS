@@ -36,6 +36,9 @@ a.tile img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover
 a.tile strong, a.tile small { padding: 0 .9rem; overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 main.narrow { max-width: 28rem; margin: 4rem auto; padding: 0 1rem; }
+main.legal { max-width: 46rem; margin: 2rem auto 4rem; padding: 0 clamp(1rem, 5vw, 2rem); line-height: 1.6; }
+main.legal h1 { margin-top: 0; }
+main.legal a { color: var(--accent); }
 form.stack { display: grid; gap: 1rem; }
 form.stack label { display: grid; gap: .3rem; font-weight: 600; }
 form.stack input { font: inherit; padding: .6rem .7rem; border-radius: .4rem; border: 1px solid var(--line); background: var(--card); color: var(--fg); }

@@ -1,0 +1,144 @@
+# Deploying kotobaCMS on a server
+
+This guide puts a first release on a public server that already runs Traefik v3
+and whose DNS you control. It matches the code at milestone M5 (publishing).
+
+## Before you start: what M5 does not have yet
+
+- **No token allowances or global spending cap (M6).** The only AI cost limit is
+  `AI_PROMPTS_PER_HOUR` per user. Keep `REGISTRATION=closed` and put only people
+  you trust on `REGISTRATION_ALLOWLIST` until M6 is in.
+- **No member invitations, forms, reports, export or account deletion (M7), no custom domains (M8).**
+- **Legal pages are templates.** Fill in `legal/*.md` (see [legal/README.md](../legal/README.md))
+  before the landing page is public.
+
+## 1. Server requirements
+
+- Docker Engine with the Compose plugin, `git`.
+- Traefik v3 running in Docker with:
+  - an external Docker network that Traefik uses for its backends (default name `transit`);
+  - the **Docker provider** named `docker` (the default), `exposedByDefault: false` is fine;
+  - the **file provider** watching a directory (`providers.file.directory`, `watch: true`).
+    The kotobaCMS worker writes `kotobacms-sites.yml` there, one router per live site hostname;
+  - an HTTPS entrypoint (default `websecure`) and a Let's Encrypt resolver using the
+    **HTTP-01** challenge (default name `myresolver`), with port 80 reachable from the internet.
+- Outbound internet access for containers (AI provider, SMTP, DNS lookups, certificate checks).
+- About 2 GB of RAM free (the worker starts Chromium for site thumbnails) and disk for site data.
+
+The image is built on the server, so its CPU architecture does not matter.
+
+## 2. DNS
+
+Create A (and, if the server has IPv6, AAAA) records pointing to the server for:
+
+```
+BASE_DOMAIN
+app.BASE_DOMAIN
+preview.BASE_DOMAIN
+forms.BASE_DOMAIN
+```
+
+Do **not** create a wildcard record. Each published site gets its own record later: the
+admin console's **Publishing → DNS queue** shows the exact record to add, and the worker
+activates the hostname once it resolves to `PUBLIC_IPV4` / `PUBLIC_IPV6`.
+
+Let's Encrypt allows 50 certificates per registered domain per week; the admin console shows how
+many were issued in the last 7 days.
+
+## 3. Get the code and configure it
+
+```bash
+git clone git@github.com:ibuetler/kotobaCMS.git
+cd kotobaCMS
+cp .env.example .env
+chmod 600 .env
+```
+
+Edit `.env`. The values that matter for a public release:
+
+| Setting                                                             | Value                                                                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `BASE_DOMAIN`                                                       | your domain, lower case                                                                          |
+| `PUBLIC_IPV4` / `PUBLIC_IPV6`                                       | the server's public addresses (DNS verification compares against them)                           |
+| `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER`    | the names from your Traefik setup                                                                |
+| `TRAEFIK_DYNAMIC_DIR`                                               | **host path** of Traefik's file-provider directory                                               |
+| `WILDCARD_DNS`                                                      | `false`                                                                                          |
+| `POSTGRES_PASSWORD`                                                 | `openssl rand -hex 24`                                                                           |
+| `SESSION_SECRET`, `PREVIEW_TOKEN_SECRET`                            | `openssl rand -hex 32` each, different                                                           |
+| `DATA_ENCRYPTION_KEY`                                               | `openssl rand -hex 32` (back it up: it encrypts 2FA secrets)                                     |
+| `REGISTRATION`                                                      | `closed`                                                                                         |
+| `REGISTRATION_ALLOWLIST`                                            | e.g. `alice@example.com,@yourcompany.ch`                                                         |
+| `SUPERADMIN_USERNAME`, `SUPERADMIN_EMAIL`                           | your admin account                                                                               |
+| `AI_PROVIDER`                                                       | `openai` (or `anthropic`)                                                                        |
+| `AI_MODEL`                                                          | for `openai` required: a model with tool calling, image input and JSON-schema structured outputs |
+| `AI_VISION_MODEL`                                                   | optional, for image moderation; defaults to `AI_MODEL`                                           |
+| `AI_API_KEY`                                                        | the provider's API key; set a monthly budget limit in the provider's console too                 |
+| `AI_PROMPTS_PER_HOUR`                                               | lower it for a first release, e.g. `20`                                                          |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | a real mail server; without it, verification links are only written to the `app` log             |
+| `LOG_LEVEL`                                                         | `info`                                                                                           |
+
+The Traefik directory must be writable by the container user (uid 1000):
+
+```bash
+sudo setfacl -m u:1000:rwx "$TRAEFIK_DYNAMIC_DIR"   # or: chgrp 1000 + chmod g+w
+```
+
+## 4. Start
+
+```bash
+docker compose up -d --build        # no "--profile dev": Mailpit stays off
+docker compose ps                   # all services healthy, migrate exited 0
+docker compose logs app | grep -A1 'Superadmin setup link'
+```
+
+Open the setup link (single use, valid 24 h), set the superadmin password, then **set up a second
+factor** in the account settings: the admin console refuses superadmins without one.
+
+Check:
+
+```bash
+curl -s https://app.BASE_DOMAIN/api/health          # {"status":"ok","milestone":"M5"}
+docker compose logs worker | grep -E 'Traefik routes|thumbnails|moderation'
+cat "$TRAEFIK_DYNAMIC_DIR/kotobacms-sites.yml"        # routers: {} until a site is live
+```
+
+Then open `https://BASE_DOMAIN/` (landing page, `/imprint`, `/privacy`, `/terms`) and
+`https://app.BASE_DOMAIN/`.
+
+## 5. First site end to end
+
+1. Register an allow-listed account, verify the email, create a site, edit it with the AI.
+2. **Publish** in the editor. The site waits for approval and its hostname appears in
+   **Admin → Publishing → DNS queue** with the record to create.
+3. Create the DNS record. The worker checks every 5 minutes (or press **Verify now**), activates
+   the hostname, writes the Traefik router, and waits for the certificate.
+4. **Approve** the publish. The site goes live once DNS and the certificate are in place;
+   the owner gets an email, and the site appears on the landing page if it opted in.
+
+## Updates
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Migrations run automatically (`migrate` service) before the other services start.
+
+## Backups
+
+Everything lives in two Docker volumes: `kotobacms_pgdata` (database) and `kotobacms_kotoba-data`
+(site repositories, published snapshots, media, thumbnails). Back up both, plus `.env`:
+
+```bash
+docker compose exec -T postgres pg_dump -U kotoba -Fc kotoba > kotoba-$(date +%F).dump
+docker run --rm -v kotobacms_kotoba-data:/data -v "$PWD":/backup debian:bookworm-slim \
+  tar -czf /backup/kotoba-data-$(date +%F).tar.gz -C /data .
+```
+
+## Security notes
+
+- Only Traefik is exposed; Postgres sits on an internal network.
+- Containers run read-only, as a non-root user, with all capabilities dropped.
+- Draft previews run in a sandboxed opaque origin on `preview.BASE_DOMAIN`.
+- Thumbnails render published pages in Chromium with JavaScript off and every network request
+  blocked; Chromium's own sandbox cannot run in the hardened container.

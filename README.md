@@ -3,9 +3,12 @@
 A multi-tenant website builder you operate by prompting an AI: the site preview on the left, the
 prompt panel on the right. See [REQUIREMENT.md](REQUIREMENT.md) for the full specification.
 
-**Status:** milestone M1 (accounts): registration with email verification, login with progressive
-lockout, password reset, optional 2FA (authenticator app, passkeys, recovery codes), session
-management. Sites, the AI editor and publishing follow in M2 onwards.
+**Status:** milestone M5 (publishing): accounts with 2FA and passkeys, sites from four profiles,
+the AI editor with history, media library with image moderation, banned words, and publishing with
+approval, a DNS queue, certificates, live sites and showcase tiles. Token allowances (M6),
+collaboration and lifecycle (M7) and custom domains (M8) follow.
+
+To run it on a public server, follow [deploy/README.md](deploy/README.md).
 
 ## Layout
 

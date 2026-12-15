@@ -1,0 +1,58 @@
+# Privacy policy
+
+_Last updated: [[date]]_
+
+This policy explains how [[operator name]] ("we") processes personal data when you
+use kotobaCMS, in line with the Swiss Federal Act on Data Protection (FADP)
+[[and, where applicable, the EU GDPR]].
+
+## Controller
+
+[[Operator name, address]] \
+Email: [[privacy@example.com]]
+
+## What we process
+
+- **Account data:** username, email address, password (stored only as a hash), second-factor settings, login times and IP addresses for security.
+- **Site content:** the texts, images and settings of the sites you build, and their version history.
+- **Prompts:** what you write to the AI assistant and its answers.
+- **Images:** uploaded images. Location data (EXIF/GPS) is removed from every published version.
+- **Technical data:** server logs with IP addresses, kept for [[14]] days for security.
+
+## AI providers
+
+To change your site and to check uploaded images, your prompts, the relevant site
+files and images are sent to our AI provider, [[OpenAI, L.L.C., USA / Anthropic PBC, USA]].
+This is a disclosure of personal data abroad. [[Describe the safeguards, e.g. the
+provider's data processing terms and the Swiss-US Data Privacy Framework, and that
+the provider does not use API data for training.]] Do not include sensitive personal
+data in prompts.
+
+## Email
+
+We send account and service emails (verification, password reset, publishing
+notices) through [[email provider]].
+
+## Cookies
+
+We use only cookies that are needed for the service: a session cookie and a
+security (CSRF) cookie on the app. We do not use tracking or advertising cookies.
+
+## Hosting
+
+The service runs on servers in [[country]] operated by [[hosting provider]].
+
+## Retention
+
+We keep your data while your account exists. Deleted sites are kept for 30 days so
+they can be restored, then removed. [[Prompt and log retention periods.]]
+
+## Your rights
+
+You can request information about, correction of, and deletion of your personal
+data, and object to processing, by writing to [[privacy@example.com]]. You can
+delete your sites and your account yourself in the app.
+
+## Changes
+
+We may update this policy. The current version is always published here.

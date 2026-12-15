@@ -35,9 +35,19 @@ export async function findUserById(ctx: AuthContext, id: string): Promise<Sessio
 
 export type RegisterError =
   | { field: 'username'; code: 'invalid' | 'reserved' | 'taken' | 'banned' }
-  | { field: 'email'; code: 'invalid' | 'taken' }
+  | { field: 'email'; code: 'invalid' | 'taken' | 'not_invited' }
   | { field: 'password'; code: PasswordProblem }
   | { field: 'terms'; code: 'required' };
+
+/** Whether `email` (normalized) may register under the REGISTRATION setting. */
+export function registrationAllowed(
+  config: Pick<AuthContext['config'], 'REGISTRATION' | 'REGISTRATION_ALLOWLIST'>,
+  email: string,
+): boolean {
+  if (config.REGISTRATION === 'open') return true;
+  const domain = email.slice(email.lastIndexOf('@'));
+  return config.REGISTRATION_ALLOWLIST.some((entry) => entry === email || entry === domain);
+}
 
 export async function registerUser(
   ctx: AuthContext,
@@ -50,6 +60,9 @@ export async function registerUser(
   const usernameProblem = checkUsername(username);
   if (usernameProblem) return { ok: false, error: { field: 'username', code: usernameProblem } };
   if (!isValidEmail(email)) return { ok: false, error: { field: 'email', code: 'invalid' } };
+  if (!registrationAllowed(ctx.config, email)) {
+    return { ok: false, error: { field: 'email', code: 'not_invited' } };
+  }
   const pw = checkPasswordPolicy(input.password, { username, email });
   if (pw) return { ok: false, error: { field: 'password', code: pw } };
   if (!input.acceptTerms) return { ok: false, error: { field: 'terms', code: 'required' } };

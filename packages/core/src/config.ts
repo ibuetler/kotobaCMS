@@ -55,6 +55,22 @@ const envSchema = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hex characters (openssl rand -hex 32)'),
 
+  /**
+   * open = anyone may register; closed = only addresses on REGISTRATION_ALLOWLIST
+   * (invite-only while running a first public release).
+   */
+  REGISTRATION: z.enum(['open', 'closed']).default('open'),
+  /** Comma-separated emails (a@b.ch) or whole domains (@b.ch) allowed when closed. */
+  REGISTRATION_ALLOWLIST: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+
   SUPERADMIN_USERNAME: optionalString,
   SUPERADMIN_EMAIL: optionalString.pipe(z.string().email().optional()),
 

@@ -71,6 +71,8 @@ services:
     networks:
       - internal
       - transit
+      # Outbound: AI provider and SMTP (agent runs and emails start in the app).
+      - egress
     labels:
       traefik.enable: 'true'
       traefik.docker.network: ${TRAEFIK_NETWORK:-transit}
@@ -154,7 +156,7 @@ networks:
   # Postgres and service-to-service traffic; no route to the outside.
   internal:
     internal: true
-  # Outbound access for the worker (DNS checks, AI provider, SMTP).
+  # Outbound access for app and worker (AI provider, SMTP, DNS and certificate checks).
   egress: {}
   # The existing Traefik network.
   transit:

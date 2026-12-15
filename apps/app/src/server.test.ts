@@ -42,6 +42,19 @@ describe('host routing', () => {
     expect((await get('forms.kotobacms.test', '/')).statusCode).toBe(404);
   });
 
+  it('serves the legal pages from the repository on the landing host', async () => {
+    for (const [url, title] of [
+      ['/imprint', 'Imprint'],
+      ['/privacy', 'Privacy policy'],
+      ['/terms', 'Terms of service'],
+    ] as const) {
+      const res = await get('kotobacms.test', url);
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain(`<h1>${title}</h1>`);
+    }
+    expect((await get('app.kotobacms.test', '/imprint')).body).not.toContain('<h1>Imprint</h1>');
+  });
+
   it('matches hosts case-insensitively and with a port', async () => {
     expect((await get('KOTOBACMS.test:443', '/')).statusCode).toBe(200);
   });

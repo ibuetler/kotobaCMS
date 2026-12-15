@@ -3,13 +3,18 @@ import type { FastifyPluginAsync, RouteShorthandOptions } from 'fastify';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { MEDIA_ID_RE, schema, thumbnailPath, type Config, type Db } from '@kotoba/core';
 import { HEX_RE } from '@kotoba/shared';
-import { html, page, tx } from '../html.js';
+import path from 'node:path';
+import { Html, html, page, tx } from '../html.js';
+import { renderMarkdown } from '../markdown.js';
+import { legalDir } from '../paths.js';
 
 const { hostnames, sites } = schema;
 
 interface Opts {
   config: Config;
   db: Db;
+  /** Directory with imprint.md, privacy.md and terms.md (LAND-5). */
+  legalDir?: string;
   constraints: NonNullable<RouteShorthandOptions['constraints']>;
 }
 
@@ -37,7 +42,40 @@ function placeholder(color: string | undefined): string {
 }
 
 /** Server-rendered product page on BASE_DOMAIN with showcase tiles (REQUIREMENT.md §4.1). */
-export const landingRoutes: FastifyPluginAsync<Opts> = async (app, { config, db, constraints }) => {
+export const landingRoutes: FastifyPluginAsync<Opts> = async (
+  app,
+  { config, db, constraints, legalDir: legal = legalDir },
+) => {
+  /** Legal pages, maintained by the operator as Markdown in the repository (LAND-5). */
+  for (const name of ['imprint', 'privacy', 'terms'] as const) {
+    app.get(`/${name}`, { constraints }, async (_req, reply) => {
+      let source: string;
+      try {
+        source = await readFile(path.join(legal, `${name}.md`), 'utf8');
+      } catch {
+        return reply.callNotFound();
+      }
+      const body = html`
+        <header class="top">
+          <a class="brand" href="/">kotoba<span>CMS</span></a>
+        </header>
+        <main class="legal">${new Html(renderMarkdown(source))}</main>
+        <footer class="bottom">
+          <span>© kotobaCMS</span>
+          <nav>
+            <a href="/imprint">${tx('footer.imprint')}</a>
+            <a href="/privacy">${tx('footer.privacy')}</a>
+            <a href="/terms">${tx('footer.terms')}</a>
+          </nav>
+        </footer>
+      `;
+      return reply
+        .type('text/html; charset=utf-8')
+        .header('Cache-Control', 'public, max-age=300')
+        .send(page({ title: `${tx(`footer.${name}`)} — ${tx('product.name')}`, body }));
+    });
+  }
+
   const showcase = async () =>
     db
       .select({

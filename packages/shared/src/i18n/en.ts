@@ -316,6 +316,8 @@ export const en = {
   'apiError.invalid_token': 'This link is invalid or has expired.',
   'apiError.wrong_password': 'Your current password is not correct.',
   'apiError.taken': 'This is already in use.',
+  'apiError.not_invited':
+    'Registration is by invitation only at the moment. Ask the operator to add your email address.',
   'apiError.reserved': 'This username is reserved.',
   'apiError.banned': 'This name is not allowed.',
   'apiError.invalid': 'This value is not valid.',

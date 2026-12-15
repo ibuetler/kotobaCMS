@@ -13,3 +13,4 @@ export const presetsFile = process.env.PRESETS_FILE ?? path.join(repoRoot, 'pres
 export const promptsDir = process.env.PROMPTS_DIR ?? path.join(repoRoot, 'prompts');
 export const quickActionsDir =
   process.env.QUICK_ACTIONS_DIR ?? path.join(repoRoot, 'quick-actions');
+export const legalDir = process.env.LEGAL_DIR ?? path.join(repoRoot, 'legal');
