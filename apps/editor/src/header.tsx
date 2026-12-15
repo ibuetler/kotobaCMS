@@ -96,7 +96,7 @@ function Menu({
   );
 }
 
-const ADMIN_TABS = ['queue', 'publishing', 'words'] as const;
+const ADMIN_TABS = ['queue', 'publishing', 'requests', 'words'] as const;
 
 export function Header() {
   const { user, logout } = useSession();
@@ -177,6 +177,9 @@ export function Header() {
             <div className="menu-group-label">{t('nav.myAccount')}</div>
             <Link to="/account" aria-current={here('/account')}>
               {t('nav.accountSettings')}
+            </Link>
+            <Link to="/requests" aria-current={here('/requests')}>
+              {t('nav.requestFeature')}
             </Link>
           </div>
           <button

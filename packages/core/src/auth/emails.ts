@@ -86,6 +86,43 @@ export const emails = {
       { url, label: 'Review in the admin console' },
     ),
 
+  featureRequested: (
+    to: string,
+    username: string,
+    p: { title: string; body: string; requestedBy: string; siteName: string | null },
+    url: string,
+  ) =>
+    build(
+      to,
+      `Feature request: ${p.title}`,
+      [
+        `Hi ${username},`,
+        p.siteName
+          ? `${p.requestedBy} sent a feature request while editing "${p.siteName}":`
+          : `${p.requestedBy} sent a feature request:`,
+        p.title,
+        ...p.body.split(/\n{2,}/).slice(0, 10),
+      ],
+      { url, label: 'Open feature requests' },
+    ),
+
+  featureRequestUpdated: (
+    to: string,
+    username: string,
+    p: { title: string; status: string; reply: string | null },
+    url: string,
+  ) =>
+    build(
+      to,
+      `Your feature request: ${p.status}`,
+      [
+        `Hi ${username},`,
+        `Your feature request "${p.title}" is now: ${p.status}.`,
+        ...(p.reply ? ['Reply from the kotobaCMS team:', ...p.reply.split(/\n{2,}/)] : []),
+      ],
+      { url, label: 'See your requests' },
+    ),
+
   publishApproved: (to: string, username: string, siteName: string, url: string) =>
     build(
       to,

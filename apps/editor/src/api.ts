@@ -148,6 +148,23 @@ export interface AdminSiteSummary extends SiteSummary {
   ownerStatus: 'active' | 'suspended' | 'deleted' | null;
 }
 
+export interface FeatureRequest {
+  id: string;
+  title: string;
+  body: string;
+  status: 'open' | 'planned' | 'done' | 'declined';
+  reply: string | null;
+  siteName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A request as superadmins see it. */
+export interface AdminFeatureRequest extends FeatureRequest {
+  siteId: string | null;
+  username: string | null;
+}
+
 export interface SiteDetail extends SiteSummary {
   palette: Palette;
   contentLanguage: string;

@@ -491,3 +491,35 @@ export const publishes = pgTable(
     index('publishes_status_idx').on(t.status),
   ],
 );
+
+export const featureRequestStatus = pgEnum('feature_request_status', [
+  'open',
+  'planned',
+  'done',
+  'declined',
+]);
+
+/**
+ * Feature requests members raise from the app (account menu or the editor); the
+ * superadmin triages them in the admin console and can reply.
+ */
+export const featureRequests = pgTable(
+  'feature_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The site the member was editing, if sent from the editor. */
+    siteId: uuid('site_id').references(() => sites.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    status: featureRequestStatus('status').notNull().default('open'),
+    reply: text('reply'),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('feature_requests_status_idx').on(t.status, t.createdAt),
+    index('feature_requests_user_idx').on(t.userId),
+  ],
+);

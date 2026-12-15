@@ -20,6 +20,7 @@ import { Dashboard } from './pages/Dashboard';
 import { EditorShell } from './pages/EditorShell';
 import { NewSite } from './pages/NewSite';
 import { Admin } from './pages/Admin';
+import { Requests } from './pages/Requests';
 
 /** Requires a full session; superadmins without 2FA are sent to enroll first. */
 function RequireUser({ children }: { children: ReactNode }) {
@@ -89,6 +90,7 @@ export function App() {
             <Route path="/sites/new" element={<NewSite />} />
             <Route path="/sites/:siteId" element={<EditorShell />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/requests" element={<Requests />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

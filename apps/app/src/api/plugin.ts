@@ -21,6 +21,7 @@ import { siteRoutes } from './sites.js';
 import { aiRoutes } from './ai.js';
 import { mediaRoutes } from './media.js';
 import { adminRoutes } from './admin.js';
+import { requestRoutes } from './requests.js';
 import { adminPublishingRoutes } from './admin-publishing.js';
 import { publishingRoutes } from './publishing.js';
 import type { AgentService, SiteEvents } from '@kotoba/agent';
@@ -114,6 +115,7 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(adminRoutes, { ctx, agent });
   await app.register(publishingRoutes, { ctx, jobs, agent });
   await app.register(adminPublishingRoutes, { ctx, jobs });
+  await app.register(requestRoutes, { ctx });
 
   app.all('/api/*', async () => {
     throw new ApiError(404, 'not_found');

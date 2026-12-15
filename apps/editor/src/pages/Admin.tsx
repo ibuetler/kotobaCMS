@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api } from '../api';
 import { Notice, errorText, formatDate } from '../ui';
+import { AdminRequests } from './AdminRequests';
 import { AdminPublishing } from './AdminPublishing';
 
 interface QueueEvent {
@@ -342,7 +343,7 @@ function Words() {
   );
 }
 
-const TABS = ['queue', 'publishing', 'words'] as const;
+const TABS = ['queue', 'publishing', 'requests', 'words'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Superadmin console: moderation, publishing, banned words (REQUIREMENT.md ADM-4/5, MOD-5). */
@@ -383,7 +384,15 @@ export function Admin() {
               </button>
             ))}
           </div>
-          {tab === 'queue' ? <Queue /> : tab === 'publishing' ? <AdminPublishing /> : <Words />}
+          {tab === 'queue' ? (
+            <Queue />
+          ) : tab === 'publishing' ? (
+            <AdminPublishing />
+          ) : tab === 'requests' ? (
+            <AdminRequests />
+          ) : (
+            <Words />
+          )}
         </>
       )}
     </main>

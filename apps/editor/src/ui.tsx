@@ -14,6 +14,7 @@ export function Field(props: {
   inputMode?: 'numeric' | 'text' | 'email';
   autoFocus?: boolean;
   minLength?: number;
+  maxLength?: number;
 }) {
   const id = useId();
   return (
@@ -29,6 +30,7 @@ export function Field(props: {
         inputMode={props.inputMode}
         autoFocus={props.autoFocus}
         minLength={props.minLength}
+        maxLength={props.maxLength}
         aria-invalid={props.error ? true : undefined}
         aria-describedby={props.error || props.hint ? `${id}-desc` : undefined}
       />

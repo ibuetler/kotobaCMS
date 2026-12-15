@@ -1324,3 +1324,77 @@ h2 {
     padding: 0.45rem 0.65rem;
   }
 }
+
+/* ---- Feature requests -------------------------------------------------------- */
+.request-form {
+  margin: 1.5rem 0 2.5rem;
+}
+.request-form h2 {
+  margin-top: 0;
+}
+.request-form form {
+  display: grid;
+  gap: 1rem;
+}
+.request-form form .btn {
+  justify-self: start;
+}
+.request-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+.request-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.request-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.request-reply {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--violet);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--soft);
+}
+.request-reply small {
+  color: var(--violet);
+  font-weight: 650;
+}
+.request-reply p {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+.request-admin {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.request-admin .btn {
+  justify-self: start;
+}
+.badge.request-open {
+  border-color: var(--violet);
+  color: var(--violet);
+}
+.badge.request-planned {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.badge.request-done {
+  border-color: var(--success);
+  color: var(--success);
+}
+.chat-request-link {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+}

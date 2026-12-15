@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import { Link } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api, type Activity, type ChatMessage, type ChatState } from '../api';
 import { useSession } from '../session';
@@ -375,6 +376,12 @@ export function ChatPanel({
           <div className="row prompt-actions">
             <small id="prompt-hint" className="hint">
               {t('editor.promptHint')} {t('editor.attachHint')}
+              <Link
+                className="chat-request-link"
+                to={`/requests?site=${encodeURIComponent(siteId)}`}
+              >
+                {t('editor.requestFeature')}
+              </Link>
             </small>
             <button
               type="button"
