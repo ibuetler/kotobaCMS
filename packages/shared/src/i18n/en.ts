@@ -212,6 +212,8 @@ export const en = {
   'editor.attachHint': 'Drop or paste images here to attach them.',
   'editor.attachRemove': 'Remove {name}',
   'editor.attachWaiting': 'Waiting for the images to be checked…',
+  'editor.attachQueued': 'Your message goes out as soon as the images are checked…',
+  'editor.attachBlocked': 'Some attached images cannot be used. Remove them to send your message.',
   'editor.attached': 'Attached: {names}',
   'editor.media': 'Media',
   'editor.media.title': 'Media library',

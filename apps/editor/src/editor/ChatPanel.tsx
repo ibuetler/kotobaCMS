@@ -14,6 +14,8 @@ import { Notice, errorText } from '../ui';
 import type { Subscribe } from './events';
 import { imageFiles, MAX_ATTACHMENTS, type Attachments } from './attachments';
 
+const RUN_POLL_MS = 10_000;
+
 export function activityText(a: Activity): string {
   const key = `editor.tool.${a.tool}` as MessageKey;
   let text: string;
@@ -99,6 +101,8 @@ export function ChatPanel({
   );
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  /** A prompt sent while its images are still being checked; it goes out once they are. */
+  const [queued, setQueued] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -155,6 +159,36 @@ export function ChatPanel({
     };
   }, [siteId, subscribe]);
 
+  // Fallback when live events do not get through (proxies that buffer streams):
+  // while a run is going, reload the chat now and then.
+  const runningId = state?.running?.runId ?? null;
+  useEffect(() => {
+    if (!runningId) return;
+    const timer = setInterval(() => {
+      api<ChatState>(`/api/sites/${encodeURIComponent(siteId)}/chat`)
+        .then((s) => setState(s))
+        .catch(() => {
+          // try again on the next tick
+        });
+    }, RUN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [runningId, siteId]);
+
+  // Send a queued prompt once its images are checked, or explain why not.
+  const { waiting, blocked, readyIds } = attachments;
+  const readyKey = readyIds.join(',');
+  useEffect(() => {
+    if (queued === null || waiting || state?.running || sending) return;
+    const timer = setTimeout(() => {
+      setQueued(null);
+      if (blocked) setError(t('editor.attachBlocked'));
+      else void run({ prompt: queued, ...(readyKey ? { media: readyKey.split(',') } : {}) });
+    });
+    return () => clearTimeout(timer);
+    // run is recreated each render; the values it uses are listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, waiting, blocked, readyKey, state?.running, sending]);
+
   // Keep the newest message in view.
   const count =
     (state?.messages.length ?? 0) + (live?.text.length ?? 0) + (live?.activities.length ?? 0);
@@ -189,6 +223,13 @@ export function ChatPanel({
         setInput('');
         attachments.clear();
       }
+      // Pick up the run without waiting for live events; while it runs, the
+      // chat is polled as well (see RUN_POLL_MS).
+      void api<ChatState>(`/api/sites/${encodeURIComponent(siteId)}/chat`)
+        .then((s) => setState(s))
+        .catch(() => {
+          // live events or the next poll catch up
+        });
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === 'site_busy' && typeof err.data.by === 'string'
@@ -203,7 +244,11 @@ export function ChatPanel({
   function submit(e: FormEvent) {
     e.preventDefault();
     const prompt = input.trim();
-    if (prompt && !busy && !attachments.waiting)
+    if (!prompt || busy || queued !== null) return;
+    setError(null);
+    if (attachments.waiting) setQueued(prompt);
+    else if (attachments.blocked) setError(t('editor.attachBlocked'));
+    else
       void run({
         prompt,
         ...(attachments.readyIds.length ? { media: attachments.readyIds } : {}),
@@ -243,7 +288,7 @@ export function ChatPanel({
         {state.messages.map((m) => (
           <Message key={m.id} m={m} meId={user.id} />
         ))}
-        {live && (
+        {live && state.running && (
           <li className="msg assistant live" aria-busy="true">
             <span className="who">
               {t('editor.ai')} <span className="spinner" aria-hidden="true" /> {t('editor.working')}
@@ -306,7 +351,11 @@ export function ChatPanel({
             ))}
           </ul>
         )}
-        {attachments.waiting && <p className="hint">{t('editor.attachWaiting')}</p>}
+        {attachments.waiting && (
+          <p className="hint">
+            {t(queued !== null ? 'editor.attachQueued' : 'editor.attachWaiting')}
+          </p>
+        )}
         <form className="prompt" onSubmit={submit}>
           <label className="visually-hidden" htmlFor="prompt-input">
             {t('editor.promptPlaceholder')}
@@ -354,8 +403,8 @@ export function ChatPanel({
               <button
                 type="submit"
                 className="btn primary"
-                disabled={!state.aiConfigured || busy || !input.trim() || attachments.waiting}
-                aria-busy={sending || undefined}
+                disabled={!state.aiConfigured || busy || !input.trim() || queued !== null}
+                aria-busy={sending || queued !== null || undefined}
               >
                 {t('editor.send')}
               </button>
