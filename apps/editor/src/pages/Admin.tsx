@@ -347,11 +347,10 @@ type Tab = (typeof TABS)[number];
 
 /** Superadmin console: moderation, publishing, banned words (REQUIREMENT.md ADM-4/5, MOD-5). */
 export function Admin() {
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => {
-    const asked = params.get('tab');
-    return TABS.find((k) => k === asked) ?? 'queue';
-  });
+  // The tab lives in the URL, so the header's Admin menu can switch it.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.find((k) => k === params.get('tab')) ?? 'queue';
+  const setTab = (k: Tab) => setParams({ tab: k });
   const [blocked, setBlocked] = useState<string | null>(null);
 
   // One probe so a missing second factor shows a clear message instead of errors.

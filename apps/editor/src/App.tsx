@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   BrowserRouter,
-  Link,
   Navigate,
-  NavLink,
   Outlet,
   Route,
   Routes,
@@ -12,7 +10,7 @@ import {
 } from 'react-router';
 import { t } from '@kotoba/shared';
 import { safeNext } from './nav';
-import { ThemeToggle } from './theme';
+import { Header } from './header';
 import { SessionProvider, useSession } from './session';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
@@ -47,29 +45,9 @@ function GuestOnly({ children }: { children: ReactNode }) {
 }
 
 function Shell() {
-  const { user, logout } = useSession();
   return (
     <div className="shell">
-      <header className="bar">
-        <Link className="brand" to="/">
-          kotoba<span>CMS</span>
-        </Link>
-        <nav className="nav">
-          <NavLink to="/">{t('nav.sites')}</NavLink>
-          <NavLink to="/account">{t('nav.account')}</NavLink>
-          {user?.isSuperadmin && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
-          <span className="muted">{user?.username}</span>
-          <ThemeToggle />
-          <button
-            type="button"
-            className="btn link"
-            // Full reload on logout: no account data survives in memory.
-            onClick={() => void logout().finally(() => window.location.assign('/login'))}
-          >
-            {t('nav.logout')}
-          </button>
-        </nav>
-      </header>
+      <Header />
       <Outlet />
     </div>
   );
