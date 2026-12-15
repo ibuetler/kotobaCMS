@@ -50,8 +50,10 @@ describe('renderRoutes', () => {
     expect(yaml).not.toContain('inject');
   });
 
-  it('writes an empty router map without hosts and refuses unsafe options', () => {
-    expect(renderRoutes([], opts)).toContain('  routers: {}');
+  it('writes only comments without hosts and refuses unsafe options', () => {
+    // Traefik refuses an empty `routers` map and then drops its whole file provider.
+    const yaml = renderRoutes([], opts);
+    expect(yaml.split('\n').filter((l) => l && !l.startsWith('#'))).toEqual([]);
     expect(() => renderRoutes([], { ...opts, service: 'x\n  evil: 1' })).toThrow();
   });
 });
