@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { t } from '@kotoba/shared';
 import { useSession } from './session';
 import { ThemeToggle } from './theme';
@@ -101,6 +101,20 @@ const ADMIN_TABS = ['queue', 'publishing', 'words'] as const;
 export function Header() {
   const { user, logout } = useSession();
   const location = useLocation();
+  const here = (path: string) => (location.pathname === path ? 'page' : undefined);
+  // Sites and New site appear once: in the Admin menu for superadmins, otherwise
+  // in the account menu (members have no Admin menu).
+  const siteLinks = (
+    <div className="menu-group" role="group" aria-label={t('nav.sites')}>
+      <div className="menu-group-label">{t('nav.sites')}</div>
+      <Link to="/" aria-current={here('/')}>
+        {t('nav.sites')}
+      </Link>
+      <Link to="/sites/new" aria-current={here('/sites/new')}>
+        {t('nav.newSite')}
+      </Link>
+    </div>
+  );
   const adminTab =
     location.pathname === '/admin' ? new URLSearchParams(location.search).get('tab') : null;
 
@@ -109,14 +123,6 @@ export function Header() {
       <Link className="brand" to="/">
         kotoba<span>CMS</span>
       </Link>
-      <nav className="nav" aria-label={t('nav.main')}>
-        <NavLink to="/" end className="nav-link">
-          {t('nav.sites')}
-        </NavLink>
-        <NavLink to="/sites/new" className="nav-link">
-          {t('nav.newSite')}
-        </NavLink>
-      </nav>
       <div className="header-actions">
         <ThemeToggle />
         {user?.isSuperadmin && (
@@ -131,6 +137,7 @@ export function Header() {
               </>
             }
           >
+            {siteLinks}
             <div className="menu-group" role="group" aria-label={t('nav.admin')}>
               <div className="menu-group-label">{t('nav.administration')}</div>
               {ADMIN_TABS.map((tab) => (
@@ -147,7 +154,6 @@ export function Header() {
                 </Link>
               ))}
             </div>
-            <Link to="/">{t('dashboard.allSites')}</Link>
           </Menu>
         )}
         <Menu
@@ -166,15 +172,10 @@ export function Header() {
             <strong>{user?.username}</strong>
             {user?.email && <span>{user.email}</span>}
           </div>
+          {!user?.isSuperadmin && siteLinks}
           <div className="menu-group" role="group" aria-label={t('nav.myAccount')}>
             <div className="menu-group-label">{t('nav.myAccount')}</div>
-            <Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>
-              {t('nav.yourSites')}
-            </Link>
-            <Link
-              to="/account"
-              aria-current={location.pathname === '/account' ? 'page' : undefined}
-            >
+            <Link to="/account" aria-current={here('/account')}>
               {t('nav.accountSettings')}
             </Link>
           </div>

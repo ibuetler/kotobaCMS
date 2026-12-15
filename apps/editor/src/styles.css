@@ -417,19 +417,6 @@ a {
   text-decoration: none;
   color: var(--fg);
 }
-.nav {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-.nav a {
-  text-decoration: none;
-  color: var(--muted);
-}
-.nav a.active {
-  color: var(--fg);
-  font-weight: 600;
-}
 .page {
   max-width: 48rem;
   margin: 0 auto;
@@ -1201,20 +1188,6 @@ h2 {
   font-weight: 750;
   letter-spacing: -0.03em;
 }
-.bar .nav {
-  margin-left: auto;
-  gap: 1.75rem;
-}
-.bar .nav-link {
-  color: var(--fg);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.bar .nav-link:hover,
-.bar .nav-link.active {
-  color: var(--accent);
-  font-weight: 500;
-}
 .header-actions {
   display: flex;
   align-items: center;
@@ -1332,10 +1305,6 @@ h2 {
   .bar {
     gap: 0.75rem;
   }
-  .bar .nav {
-    gap: 1rem;
-  }
-  .bar .nav-link + .nav-link,
   .admin-menu .menu-label,
   .header-btn .chevron {
     display: none;
