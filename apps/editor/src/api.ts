@@ -163,6 +163,8 @@ export interface FeatureRequest {
 export interface AdminFeatureRequest extends FeatureRequest {
   siteId: string | null;
   username: string | null;
+  /** Superadmin who last changed status or reply. */
+  updatedBy: string | null;
 }
 
 export interface SiteDetail extends SiteSummary {

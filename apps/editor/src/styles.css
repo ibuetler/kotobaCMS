@@ -1373,13 +1373,115 @@ h2 {
 }
 .request-admin {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  gap: 0.9rem;
+  align-content: start;
+}
+.request-admin h3 {
+  margin: 0;
 }
 .request-admin .btn {
   justify-self: start;
+}
+
+/* Superadmin list and detail of feature requests. */
+.request-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.request-toolbar .admin-filter {
+  margin: 0;
+}
+.request-search {
+  flex: 0 1 22rem;
+  font: inherit;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.request-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.request-table th,
+.request-table td {
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.request-table th {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.request-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.request-table tbody tr {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.request-table tbody tr:hover,
+.request-table tbody tr:focus-within {
+  background: var(--soft);
+}
+.request-table td:first-child a {
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.request-table tbody tr:hover td:first-child a {
+  color: var(--accent);
+}
+.request-table td:not(:first-child) {
+  white-space: nowrap;
+}
+.request-back {
+  margin-bottom: 1rem;
+}
+.request-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .request-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.request-detail h2 {
+  margin: 0;
+}
+.request-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 1rem 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.request-meta dt {
+  color: var(--muted);
+}
+.request-meta dd {
+  margin: 0;
 }
 .badge.request-open {
   border-color: var(--violet);

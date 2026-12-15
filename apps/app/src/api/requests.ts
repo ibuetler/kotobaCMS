@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { audit, emails, getSiteForUser, MEDIA_ID_RE, schema, type AuthContext } from '@kotoba/core';
 import { t, type MessageKey } from '@kotoba/shared';
@@ -70,7 +71,7 @@ export const requestRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = async (ap
               requestedBy: user.username,
               siteName: site?.site.name ?? null,
             },
-            `${appOrigin}/admin?tab=requests`,
+            `${appOrigin}/admin?tab=requests&request=${row!.id}`,
           ),
         );
       } catch (err) {
@@ -94,24 +95,49 @@ export const requestRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = async (ap
 
   // ---- Superadmin ----------------------------------------------------------------
 
-  app.get<{ Querystring: { state?: string } }>('/api/admin/requests', async (req) => {
-    await requireSuperadmin(ctx, req);
-    const closed = req.query.state === 'closed';
-    const rows = await ctx.db
-      .select({ r: featureRequests, username: users.username, siteName: sites.name })
+  const editor = alias(users, 'editor');
+  const adminRows = (where: SQL | undefined) =>
+    ctx.db
+      .select({
+        r: featureRequests,
+        username: users.username,
+        siteName: sites.name,
+        updatedByName: editor.username,
+      })
       .from(featureRequests)
       .leftJoin(users, eq(users.id, featureRequests.userId))
       .leftJoin(sites, eq(sites.id, featureRequests.siteId))
-      .where(inArray(featureRequests.status, closed ? CLOSED : OPEN))
-      .orderBy(closed ? desc(featureRequests.updatedAt) : desc(featureRequests.createdAt))
-      .limit(200);
-    return {
-      requests: rows.map(({ r, username, siteName }) => ({
-        ...memberView(r, siteName),
-        siteId: r.siteId,
-        username,
-      })),
-    };
+      .leftJoin(editor, eq(editor.id, featureRequests.updatedBy))
+      .where(where);
+  const adminView = ({ r, username, siteName, updatedByName }: AdminRow) => ({
+    ...memberView(r, siteName),
+    siteId: r.siteId,
+    username,
+    updatedBy: updatedByName,
+  });
+  type AdminRow = Awaited<ReturnType<typeof adminRows>>[number];
+
+  // ?state=open (default: open and planned), closed (done and declined) or all.
+  app.get<{ Querystring: { state?: string } }>('/api/admin/requests', async (req) => {
+    await requireSuperadmin(ctx, req);
+    const state =
+      req.query.state === 'closed' || req.query.state === 'all' ? req.query.state : 'open';
+    const rows = await adminRows(
+      state === 'all'
+        ? undefined
+        : inArray(featureRequests.status, state === 'closed' ? CLOSED : OPEN),
+    )
+      .orderBy(state === 'open' ? desc(featureRequests.createdAt) : desc(featureRequests.updatedAt))
+      .limit(500);
+    return { requests: rows.map(adminView) };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/admin/requests/:id', async (req) => {
+    await requireSuperadmin(ctx, req);
+    if (!MEDIA_ID_RE.test(req.params.id)) throw new ApiError(404, 'not_found');
+    const [row] = await adminRows(eq(featureRequests.id, req.params.id)).limit(1);
+    if (!row) throw new ApiError(404, 'not_found');
+    return { request: adminView(row) };
   });
 
   app.post<{ Params: { id: string } }>('/api/admin/requests/:id', async (req) => {

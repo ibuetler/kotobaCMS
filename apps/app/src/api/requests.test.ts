@@ -92,7 +92,7 @@ describe.skipIf(!url)('feature requests (integration)', () => {
     const notice = mailer.last('zoe@example.com')!;
     expect(notice.subject).toBe('Feature request: Read external pages');
     expect(notice.text).toContain('alice sent a feature request while editing "Alice"');
-    expect(notice.text).toContain('https://app.kotobacms.test/admin?tab=requests');
+    expect(notice.text).toContain(`https://app.kotobacms.test/admin?tab=requests&request=${id}`);
 
     const open = (await root.get('/api/admin/requests')).json().requests;
     expect(open).toEqual([
@@ -116,6 +116,16 @@ describe.skipIf(!url)('feature requests (integration)', () => {
     await root.post(`/api/admin/requests/${id}`, { status: 'done' });
     expect((await root.get('/api/admin/requests')).json().requests).toEqual([]);
     expect((await root.get('/api/admin/requests?state=closed')).json().requests).toHaveLength(1);
+    expect((await root.get('/api/admin/requests?state=all')).json().requests).toHaveLength(1);
+    expect((await root.get(`/api/admin/requests/${id}`)).json().request).toMatchObject({
+      id,
+      status: 'done',
+      username: 'alice',
+      updatedBy: 'zoe',
+      reply: 'Good idea, we are on it.',
+    });
+    expect((await root.get(`/api/admin/requests/${crypto.randomUUID()}`)).statusCode).toBe(404);
+    expect((await alice.get(`/api/admin/requests/${id}`)).statusCode).toBe(403);
     const count = mailer.sent.length;
     await root.post(`/api/admin/requests/${id}`, { status: 'done' });
     expect(mailer.sent.length).toBe(count);
