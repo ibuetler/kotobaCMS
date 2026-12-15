@@ -4,6 +4,7 @@ export const en = {
   'product.tagline': 'Build your website by talking to it.',
   'landing.intro':
     'Describe what you want and watch your site change as you type. kotobaCMS writes the code, you keep the control: drafts, history, undo and one-click publishing.',
+  'landing.eyebrow': 'AI website builder',
   'landing.how.title': 'How it works',
   'landing.how.step1': 'Create an account and pick a starting profile and color scheme.',
   'landing.how.step2': 'Tell the AI what to change. Your draft updates live next to the chat.',

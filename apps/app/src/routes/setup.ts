@@ -8,7 +8,7 @@ import {
   type Database,
   type PasswordProblem,
 } from '@kotoba/core';
-import { html, page, tx, type Html } from '../html.js';
+import { html, page, themeToggle, tx, type Html } from '../html.js';
 
 interface Opts {
   config: Config;
@@ -41,7 +41,16 @@ function render(reply: FastifyReply, status: number, body: Html) {
       .header('Cache-Control', 'no-store')
       // The token is in the URL: never leak it via Referer.
       .header('Referrer-Policy', 'no-referrer')
-      .send(page({ title: tx('setup.title'), body: html`<main class="narrow">${body}</main>` }))
+      .send(
+        page({
+          title: tx('setup.title'),
+          body: html`<header class="top">
+              <span class="brand">kotoba<span>CMS</span></span>
+              <div class="tools">${themeToggle()}</div>
+            </header>
+            <main class="narrow">${body}</main>`,
+        }),
+      )
   );
 }
 

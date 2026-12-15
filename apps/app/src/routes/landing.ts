@@ -4,7 +4,7 @@ import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { MEDIA_ID_RE, schema, thumbnailPath, type Config, type Db } from '@kotoba/core';
 import { HEX_RE } from '@kotoba/shared';
 import path from 'node:path';
-import { Html, html, page, tx } from '../html.js';
+import { Html, html, page, themeToggle, tx } from '../html.js';
 import { renderMarkdown } from '../markdown.js';
 import { legalDir } from '../paths.js';
 
@@ -58,6 +58,7 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
       const body = html`
         <header class="top">
           <a class="brand" href="/">kotoba<span>CMS</span></a>
+          <div class="tools">${themeToggle()}</div>
         </header>
         <main class="legal">${new Html(renderMarkdown(source))}</main>
         <footer class="bottom">
@@ -100,10 +101,17 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
     const body = html`
       <header class="top">
         <a class="brand" href="/">kotoba<span>CMS</span></a>
-        <a class="btn" href="${config.appOrigin}/login">${tx('landing.cta.login')}</a>
+        <div class="tools">
+          ${themeToggle()}
+          <a class="btn small" href="${config.appOrigin}/login">${tx('landing.cta.login')}</a>
+          <a class="btn small primary" href="${config.appOrigin}/register"
+            >${tx('landing.cta.register')}</a
+          >
+        </div>
       </header>
       <main>
         <section class="hero">
+          <span class="eyebrow">${tx('landing.eyebrow')}</span>
           <h1>${tx('product.tagline')}</h1>
           <p>${tx('landing.intro')}</p>
           <div class="actions">
@@ -154,8 +162,10 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
           </div>
         </section>
         <section class="band">
-          <h2>${tx('landing.pricing.title')}</h2>
-          <p>${tx('landing.pricing.body')}</p>
+          <div class="pricing">
+            <h2>${tx('landing.pricing.title')}</h2>
+            <p>${tx('landing.pricing.body')}</p>
+          </div>
         </section>
       </main>
       <footer class="bottom">

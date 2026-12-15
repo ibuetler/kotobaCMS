@@ -30,7 +30,7 @@ import { healthRoutes } from './routes/health.js';
 import { landingRoutes } from './routes/landing.js';
 import { setupRoutes } from './routes/setup.js';
 import { editorRoutes } from './routes/editor.js';
-import { platformCss } from './routes/assets.js';
+import { platformCss, themeJs } from './routes/assets.js';
 import { errorPage, errorStatus, ERROR_PAGE_CSP } from '@kotoba/shared';
 
 export interface ServerDeps {
@@ -111,11 +111,18 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const appHost = { host: hostPattern(config.hosts.app) };
 
   for (const constraints of [landing, appHost]) {
+    // Linked with a content hash (?v=…), so a long cache never serves a stale file.
     app.get('/assets/platform.css', { constraints }, async (_req, reply) =>
       reply
         .type('text/css; charset=utf-8')
-        .header('Cache-Control', 'public, max-age=3600')
+        .header('Cache-Control', 'public, max-age=31536000, immutable')
         .send(platformCss),
+    );
+    app.get('/assets/theme.js', { constraints }, async (_req, reply) =>
+      reply
+        .type('text/javascript; charset=utf-8')
+        .header('Cache-Control', 'public, max-age=31536000, immutable')
+        .send(themeJs),
     );
   }
 

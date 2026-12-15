@@ -41,6 +41,16 @@ describe('host routing', () => {
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('Build your website by talking to it.');
     expect(res.body).toContain('https://app.kotobacms.test/register');
+    // Hacking-Lab look with a theme switch: stylesheet and script by content hash.
+    const css = /href="(\/assets\/platform\.css\?v=[0-9a-f]{10})"/.exec(res.body)![1]!;
+    const js = /src="(\/assets\/theme\.js\?v=[0-9a-f]{10})"/.exec(res.body)![1]!;
+    expect(res.body).toContain('class="theme-toggle"');
+    const sheet = await get('kotobacms.test', css);
+    expect(sheet.body).toContain('--bg: #0c1222');
+    expect(sheet.headers['cache-control']).toContain('immutable');
+    const script = await get('kotobacms.test', js);
+    expect(script.headers['content-type']).toContain('text/javascript');
+    expect(script.body).toContain("'kotoba.theme'");
 
     expect((await get('evil.example.com', '/')).statusCode).toBe(404);
     expect((await get('forms.kotobacms.test', '/')).statusCode).toBe(404);
