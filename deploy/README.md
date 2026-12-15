@@ -1,13 +1,14 @@
 # Deploying kotobaCMS on a server
 
 This guide puts a first release on a public server that already runs Traefik v3
-and whose DNS you control. It matches the code at milestone M5 (publishing).
+and whose DNS you control. It matches the code at milestone M6 (tokens and admin console).
 
-## Before you start: what M5 does not have yet
+## Before you start: what M6 does not have yet
 
-- **No token allowances or global spending cap (M6).** The only AI cost limit is
-  `AI_PROMPTS_PER_HOUR` per user. Keep `REGISTRATION=closed` and put only people
-  you trust on `REGISTRATION_ALLOWLIST` until M6 is in.
+- **Token limits are enforced, but there is no online payment yet.** Every site gets
+  `FREE_TOKENS_PER_MONTH` (default 500,000) AI tokens per month; superadmins add
+  extra tokens by hand in the admin console (Sites & tokens). Set
+  `AI_GLOBAL_MONTHLY_TOKEN_CAP` to protect your AI budget.
 - **No member invitations, forms, reports, export or account deletion (M7), no custom domains (M8).**
 - **Legal pages are templates.** Fill in `legal/*.md` (see [legal/README.md](../legal/README.md))
   before the landing page is public.
@@ -75,6 +76,8 @@ Edit `.env`. The values that matter for a public release:
 | `AI_API_KEY`                                                        | the provider's API key; set a monthly budget limit in the provider's console too                    |
 | `AI_PROMPTS_PER_HOUR`                                               | lower it for a first release, e.g. `20`                                                             |
 | `AI_WEB_FETCH`, `AI_WEB_FETCHES_PER_HOUR`                           | the AI may read public pages a member links in a prompt (`true`, 30 per hour); `false` turns it off |
+| `FREE_TOKENS_PER_MONTH`                                             | AI tokens per site and month, default `500000` (changeable later in the admin console)              |
+| `AI_GLOBAL_MONTHLY_TOKEN_CAP`                                       | e.g. `20000000`: all sites together per month; AI pauses when reached (empty = no cap)              |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | a real mail server; without it, verification links are only written to the `app` log                |
 | `LOG_LEVEL`                                                         | `info`                                                                                              |
 

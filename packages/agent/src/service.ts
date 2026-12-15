@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { and, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import {
+  aiBlockReason,
   checkBanned,
   commitMessage,
   discardChanges,
@@ -8,6 +9,7 @@ import {
   gitCommitAll,
   hasChanges,
   listVersions,
+  recordUsage,
   restoreVersion,
   schema,
   siteRepoDir,
@@ -25,7 +27,7 @@ import type { Activity } from './tools.js';
 import { approvedMedia, createMediaAccess } from './media.js';
 import { createPageFetcher, createWebAccess, type PageFetcher } from './web.js';
 
-const { aiRuns, chatMessages, tokenLedger, users } = schema;
+const { aiRuns, chatMessages, users } = schema;
 
 export const PROMPT_MAX_CHARS = 8000;
 /** Images a user may attach to one prompt (ED-5). */
@@ -92,6 +94,10 @@ export type StartError =
   | { code: 'busy'; running: RunningInfo | null }
   | { code: 'banned' }
   | { code: 'rate_limited' }
+  /** The site's allowance and credits are used up (TOK-4). */
+  | { code: 'tokens_exhausted' }
+  /** The global monthly cap is reached (TOK-6). */
+  | { code: 'paused' }
   | { code: 'invalid_prompt' }
   | { code: 'invalid_media' }
   | { code: 'unknown_action' };
@@ -260,6 +266,12 @@ export class AgentService {
       if ((row?.n ?? 0) >= ctx.config.AI_PROMPTS_PER_HOUR)
         return { ok: false, error: { code: 'rate_limited' } };
     }
+
+    const blocked = await aiBlockReason(ctx.db, ctx.config, siteId, {
+      superadmin: user.isSuperadmin,
+      now: ctx.now(),
+    });
+    if (blocked) return { ok: false, error: { code: blocked } };
 
     if (this.manual.has(siteId)) return { ok: false, error: { code: 'busy', running: null } };
     let runId: string;
@@ -566,8 +578,9 @@ export class AgentService {
         finishedAt: ctx.now(),
       })
       .where(eq(aiRuns.id, runId));
-    if (result.usage.inputTokens || result.usage.outputTokens) {
-      await ctx.db.insert(tokenLedger).values({
+    await recordUsage(
+      { db: ctx.db, config: ctx.config, mailer: ctx.mailer, log: ctx.log, now: ctx.now() },
+      {
         siteId,
         userId: user.id,
         runId,
@@ -576,9 +589,8 @@ export class AgentService {
         model: result.model,
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
-        createdAt: ctx.now(),
-      });
-    }
+      },
+    );
     const changed = commit ? ((await listVersions(dir, 1))[0]?.files ?? []) : [];
     const [msg] = await ctx.db
       .insert(chatMessages)

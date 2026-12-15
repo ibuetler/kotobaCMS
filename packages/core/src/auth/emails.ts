@@ -28,7 +28,56 @@ function build(
   return { to, subject, text, html } satisfies MailMessage;
 }
 
+const n = (v: number) => v.toLocaleString('en-US');
+
 export const emails = {
+  quotaWarning: (
+    to: string,
+    username: string,
+    v: { site: string; percent: number; used: number; allowance: number; url: string },
+  ) =>
+    build(
+      to,
+      `${v.site}: ${v.percent} % of this month's AI tokens used`,
+      [
+        `Hi ${username},`,
+        `“${v.site}” has used ${n(v.used)} of its ${n(v.allowance)} AI tokens this month (${v.percent} %).`,
+        'The allowance starts again on the 1st of next month. Larger requests use more tokens; small, precise prompts go further.',
+      ],
+      { url: v.url, label: 'Open the site' },
+    ),
+
+  quotaReached: (
+    to: string,
+    username: string,
+    v: { site: string; credits: number; contact: string; url: string },
+  ) =>
+    build(
+      to,
+      `${v.site}: this month's AI tokens are used up`,
+      [
+        `Hi ${username},`,
+        `“${v.site}” has used all AI tokens included this month.`,
+        v.credits > 0
+          ? `The AI keeps working with the site's prepaid tokens: ${n(v.credits)} left.`
+          : 'AI editing is paused for this site until the allowance starts again on the 1st of next month.',
+        v.contact,
+      ],
+      { url: v.url, label: 'Open the site' },
+    ),
+
+  globalCapReached: (to: string, username: string, v: { used: number; cap: number; url: string }) =>
+    build(
+      to,
+      'kotobaCMS: the monthly AI token cap is reached',
+      [
+        `Hi ${username},`,
+        `All sites together have used ${n(v.used)} AI tokens this month; the cap is ${n(v.cap)}.`,
+        'AI editing and image moderation are paused for everyone except superadmins until the 1st of next month, or until you raise the cap.',
+      ],
+      { url: v.url, label: 'Open the settings' },
+    ),
+
   verifyEmail: (to: string, username: string, url: string) =>
     build(
       to,

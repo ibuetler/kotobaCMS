@@ -4,6 +4,9 @@ import {
   COMMIT_RE,
   getSiteForUser,
   listVersions,
+  globalUsage,
+  loadSettings,
+  siteQuota,
   siteRepoDir,
   versionDiff,
   type AuthContext,
@@ -46,14 +49,35 @@ export const aiRoutes: FastifyPluginAsync<{
     return { user, found, target: { site: found.site, hostname: found.hostname } };
   }
 
+  /** The site's token standing for the editor's meter (TOK-6). */
+  async function tokenStatus(siteId: string, superadmin: boolean) {
+    const settings = await loadSettings(ctx.db, ctx.config);
+    const now = ctx.now();
+    const [quota, global] = await Promise.all([
+      siteQuota(ctx.db, settings, siteId, now),
+      globalUsage(ctx.db, settings, now),
+    ]);
+    return {
+      ...quota,
+      paused: global.reached && !superadmin,
+      contact: settings['tokens.contact'],
+    };
+  }
+
   app.get<{ Params: { id: string } }>('/api/sites/:id/chat', async (req) => {
-    const { found } = await memberSite(req);
+    const { user, found } = await memberSite(req);
     return {
       messages: await agent.chat(found.site.id),
       running: await agent.running(found.site.id),
       quickActions: agent.quickActions,
       aiConfigured: agent.configured,
+      tokens: await tokenStatus(found.site.id, user.isSuperadmin),
     };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/sites/:id/tokens', async (req) => {
+    const { user, found } = await memberSite(req);
+    return tokenStatus(found.site.id, user.isSuperadmin);
   });
 
   app.post<{ Params: { id: string } }>('/api/sites/:id/runs', async (req, reply) => {
@@ -78,6 +102,12 @@ export const aiRoutes: FastifyPluginAsync<{
         throw new ApiError(400, 'prompt_banned');
       case 'rate_limited':
         throw new ApiError(429, 'prompt_rate_limited');
+      case 'tokens_exhausted': {
+        const settings = await loadSettings(ctx.db, ctx.config);
+        throw new ApiError(402, 'tokens_exhausted', { contact: settings['tokens.contact'] });
+      }
+      case 'paused':
+        throw new ApiError(503, 'ai_paused');
       case 'invalid_media':
         throw new ApiError(400, 'invalid_input', { field: 'media' });
       case 'unknown_action':

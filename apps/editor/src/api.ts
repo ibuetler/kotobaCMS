@@ -216,6 +216,21 @@ export interface ChatState {
   running: RunningInfo | null;
   quickActions: { id: string; title: string }[];
   aiConfigured: boolean;
+  tokens: TokenStatus;
+}
+
+/** A site's AI tokens this month (TOK-6). */
+export interface TokenStatus {
+  period: string;
+  allowance: number;
+  customAllowance: boolean;
+  used: number;
+  credits: number;
+  free: boolean;
+  blocked: boolean;
+  /** The platform's monthly cap is reached: AI is paused for everyone. */
+  paused: boolean;
+  contact: string;
 }
 
 export interface SiteVersion {

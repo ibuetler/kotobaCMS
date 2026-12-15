@@ -6,6 +6,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { eq } from 'drizzle-orm';
 import {
+  loadConfig,
   createDatabase,
   mediaOriginalPath,
   mediaStagingDir,
@@ -29,11 +30,19 @@ describe.skipIf(!url)('media job (integration)', () => {
   let listenDb: Database;
   let listener: import('pg').PoolClient;
 
+  const testConfig = loadConfig({
+    BASE_DOMAIN: 'kotobacms.test',
+    DATABASE_URL: 'postgres://u:p@localhost/db',
+    SESSION_SECRET: 's'.repeat(32),
+    PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
+    DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
+  });
   const deps = (moderator: MediaJobDeps['moderator']): MediaJobDeps => ({
     db: database.db,
     dataDir,
     maxPixels: 80_000_000,
     moderator,
+    config: testConfig,
     log: () => {},
   });
 
@@ -169,6 +178,23 @@ describe.skipIf(!url)('media job (integration)', () => {
     const events = await database.db.select().from(schema.moderationEvents);
     expect(events.map((e) => e.kind)).toEqual(['image_held', 'image_held', 'image_held']);
     expect(await database.db.select().from(schema.tokenLedger)).toHaveLength(1);
+  });
+
+  it('holds images without calling the AI when the site has no tokens left', async () => {
+    await database.db
+      .update(schema.sites)
+      .set({ tokenAllowance: 0 })
+      .where(eq(schema.sites.id, siteId));
+    let called = false;
+    const id = await upload(await photo());
+    const moderator = new FakeModerator(() => {
+      called = true;
+      return verdict({});
+    });
+    expect(await handleMediaJob(deps(moderator), id)).toBe('held');
+    expect(called).toBe(false);
+    expect((await get(id)).status).toBe('held');
+    expect(await database.db.select().from(schema.tokenLedger)).toHaveLength(0);
   });
 
   it('marks files that are not images as failed', async () => {

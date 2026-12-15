@@ -259,6 +259,8 @@ export const sites = pgTable(
     showcaseHidden: boolean('showcase_hidden').notNull().default(false),
     /** Last screenshot thumbnail (LAND-6). */
     thumbnailAt: timestamp('thumbnail_at', { withTimezone: true }),
+    /** Monthly token allowance set by the superadmin; null = the default (TOK-3). */
+    tokenAllowance: integer('token_allowance'),
   },
   (t) => [index('sites_status_idx').on(t.status)],
 );
@@ -395,7 +397,103 @@ export const tokenLedger = pgTable(
     outputTokens: integer('output_tokens').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('token_ledger_site_idx').on(t.siteId, t.createdAt)],
+  (t) => [
+    index('token_ledger_site_idx').on(t.siteId, t.createdAt),
+    index('token_ledger_created_idx').on(t.createdAt),
+  ],
+);
+
+// ---- M6: credits, quota notices, Stripe-ready orders ------------------------------
+
+export const orderProduct = pgEnum('order_product', ['token_pack', 'custom_domain']);
+export const orderStatus = pgEnum('order_status', [
+  'pending',
+  'paid',
+  'failed',
+  'cancelled',
+  'refunded',
+]);
+
+/** Purchases (TOK-7). Unused until payments arrive (LATER: Stripe); the shape is ready. */
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    siteId: uuid('site_id').references(() => sites.id, { onDelete: 'set null' }),
+    product: orderProduct('product').notNull(),
+    /** Tokens for a token pack; 1 for a custom domain. */
+    quantity: bigint('quantity', { mode: 'number' }).notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull(),
+    status: orderStatus('status').notNull().default('pending'),
+    /** e.g. "stripe" and the checkout session id. */
+    provider: text('provider'),
+    providerRef: text('provider_ref'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('orders_user_idx').on(t.userId),
+    uniqueIndex('orders_provider_ref_idx').on(t.provider, t.providerRef),
+  ],
+);
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerPaymentId: text('provider_payment_id').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull(),
+    status: text('status').notNull(),
+    raw: jsonb('raw').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('payments_provider_id_idx').on(t.provider, t.providerPaymentId)],
+);
+
+export const creditKind = pgEnum('credit_kind', ['topup', 'usage', 'adjustment']);
+
+/**
+ * Prepaid tokens of a site (TOK-4): top-ups are positive, consumption beyond the
+ * monthly allowance is negative. The balance is the sum.
+ */
+export const tokenCredits = pgTable(
+  'token_credits',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    kind: creditKind('kind').notNull(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    note: text('note'),
+    reference: text('reference'),
+    /** Set when a paid order bought these tokens (LATER). */
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('token_credits_site_idx').on(t.siteId, t.createdAt)],
+);
+
+/** Quota emails already sent: one per site, month and level (80 %, 100 %). */
+export const quotaNotices = pgTable(
+  'quota_notices',
+  {
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    period: text('period').notNull(),
+    level: integer('level').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('quota_notices_pk').on(t.siteId, t.period, t.level)],
 );
 
 // ---- M4: media library ----------------------------------------------------------

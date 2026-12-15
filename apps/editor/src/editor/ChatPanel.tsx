@@ -9,7 +9,14 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
-import { ApiError, api, type Activity, type ChatMessage, type ChatState } from '../api';
+import {
+  ApiError,
+  api,
+  type Activity,
+  type ChatMessage,
+  type ChatState,
+  type TokenStatus,
+} from '../api';
 import { useSession } from '../session';
 import { Notice, errorText } from '../ui';
 import type { Subscribe } from './events';
@@ -128,6 +135,28 @@ function Message({
   );
 }
 
+/** This month's AI tokens under the composer (TOK-6). */
+function TokenMeter({ tokens }: { tokens: TokenStatus }) {
+  const n = (v: number) => v.toLocaleString();
+  if (tokens.free)
+    return (
+      <p className="token-meter">
+        <span>{t('editor.tokens.label')}</span> <small>{t('editor.tokens.free')}</small>
+      </p>
+    );
+  const share = tokens.allowance > 0 ? Math.min(1, tokens.used / tokens.allowance) : 1;
+  return (
+    <div className="token-meter">
+      <label htmlFor="token-meter">{t('editor.tokens.label')}</label>
+      <meter id="token-meter" min={0} max={1} low={0.8} high={0.99} optimum={0} value={share} />
+      <small>
+        {t('editor.tokens.used', { used: n(tokens.used), allowance: n(tokens.allowance) })}
+        {tokens.credits > 0 && ` · ${t('editor.tokens.credits', { credits: n(tokens.credits) })}`}
+      </small>
+    </div>
+  );
+}
+
 /** AI chat (ED-4, ED-6, ED-10): shared per site, streamed, with quick actions and stop. */
 export function ChatPanel({
   siteId,
@@ -158,6 +187,12 @@ export function ChatPanel({
       api<ChatState>(`/api/sites/${encodeURIComponent(siteId)}/chat`)
         .then((s) => active && setState(s))
         .catch((err: unknown) => active && setError(errorText(err)));
+    const loadTokens = () =>
+      api<TokenStatus>(`/api/sites/${encodeURIComponent(siteId)}/tokens`)
+        .then((tokens) => active && setState((s) => s && { ...s, tokens }))
+        .catch(() => {
+          // shown again with the next chat load
+        });
     void load();
     const unsubscribe = subscribe((event) => {
       switch (event.type) {
@@ -194,6 +229,7 @@ export function ChatPanel({
         case 'run.finished':
           setState((s) => s && { ...s, running: null });
           setLive(null);
+          void loadTokens();
           break;
       }
     });
@@ -257,6 +293,8 @@ export function ChatPanel({
   const running = state.running;
   const mine = running?.user?.id === user.id;
   const busy = !!running || sending;
+  const tokens = state.tokens;
+  const aiOpen = state.aiConfigured && !tokens.blocked && !tokens.paused;
 
   async function run(body: { prompt: string; media?: string[] } | { quickAction: string }) {
     setSending(true);
@@ -275,11 +313,18 @@ export function ChatPanel({
           // live events or the next poll catch up
         });
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.code === 'site_busy' && typeof err.data.by === 'string'
-          ? t('editor.busyOther', { user: err.data.by })
-          : errorText(err),
-      );
+      if (err instanceof ApiError && (err.code === 'tokens_exhausted' || err.code === 'ai_paused'))
+        // the notice above the composer explains it
+        void api<ChatState>(`/api/sites/${encodeURIComponent(siteId)}/chat`).then(
+          (s) => setState(s),
+          () => setError(errorText(err)),
+        );
+      else
+        setError(
+          err instanceof ApiError && err.code === 'site_busy' && typeof err.data.by === 'string'
+            ? t('editor.busyOther', { user: err.data.by })
+            : errorText(err),
+        );
     } finally {
       setSending(false);
     }
@@ -355,7 +400,7 @@ export function ChatPanel({
       <div
         className={`composer ${dropOver ? 'drop-over' : ''}`}
         onDragOver={(e) => {
-          if (!state.aiConfigured) return;
+          if (!aiOpen) return;
           e.preventDefault();
           setDropOver(true);
         }}
@@ -366,8 +411,15 @@ export function ChatPanel({
         {running && !mine && (
           <Notice>{t('editor.busyOther', { user: running.user?.username ?? '—' })}</Notice>
         )}
+        {state.aiConfigured && tokens.paused && <Notice>{t('editor.tokens.paused')}</Notice>}
+        {state.aiConfigured && !tokens.paused && tokens.blocked && (
+          <Notice kind="error">
+            {t('editor.tokens.blocked')} {tokens.contact}
+          </Notice>
+        )}
         {error && <Notice kind="error">{error}</Notice>}
-        {state.aiConfigured && (
+        {state.aiConfigured && <TokenMeter tokens={tokens} />}
+        {aiOpen && (
           <div className="quick-actions" role="group" aria-label={t('editor.quickActions')}>
             {state.quickActions.map((q) => (
               <button
@@ -421,7 +473,7 @@ export function ChatPanel({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
-            disabled={!state.aiConfigured}
+            disabled={!aiOpen}
             maxLength={8000}
             rows={3}
             aria-describedby="prompt-hint"
@@ -444,7 +496,7 @@ export function ChatPanel({
             <button
               type="button"
               className="btn small"
-              disabled={!state.aiConfigured || attachments.items.length >= MAX_ATTACHMENTS}
+              disabled={!aiOpen || attachments.items.length >= MAX_ATTACHMENTS}
               onClick={() => fileInput.current?.click()}
             >
               {t('editor.attach')}
@@ -468,7 +520,7 @@ export function ChatPanel({
               <button
                 type="submit"
                 className="btn primary"
-                disabled={!state.aiConfigured || busy || !input.trim() || queued !== null}
+                disabled={!aiOpen || busy || !input.trim() || queued !== null}
                 aria-busy={sending || queued !== null || undefined}
               >
                 {t('editor.send')}

@@ -41,6 +41,12 @@ async function main() {
     dataDir: config.DATA_DIR,
     maxPixels: config.MEDIA_MAX_PIXELS,
     moderator: created.moderator,
+    config,
+    mailer: createMailer(config, {
+      info: (obj: object, msg = '') => log('info', msg, obj as Record<string, unknown>),
+      warn: (obj: object, msg = '') => log('warn', msg, obj as Record<string, unknown>),
+      error: (obj: object, msg = '') => log('error', msg, obj as Record<string, unknown>),
+    }),
     log,
   };
   await queue.boss.work<{ mediaId?: unknown }>(

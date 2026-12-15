@@ -57,6 +57,13 @@
       "when": 1797355782386,
       "tag": "0007_banned_words_builtin",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797359519772,
+      "tag": "0008_tokens_admin",
+      "breakpoints": true
     }
   ]
 }

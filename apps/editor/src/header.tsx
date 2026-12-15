@@ -96,7 +96,17 @@ function Menu({
   );
 }
 
-const ADMIN_TABS = ['queue', 'publishing', 'requests', 'words'] as const;
+const ADMIN_TABS = [
+  'overview',
+  'queue',
+  'publishing',
+  'requests',
+  'tokens',
+  'users',
+  'words',
+  'audit',
+  'settings',
+] as const;
 
 export function Header() {
   const { user, logout } = useSession();
@@ -145,7 +155,7 @@ export function Header() {
                   key={tab}
                   to={`/admin?tab=${tab}`}
                   aria-current={
-                    location.pathname === '/admin' && (adminTab ?? 'queue') === tab
+                    location.pathname === '/admin' && (adminTab ?? 'overview') === tab
                       ? 'page'
                       : undefined
                   }

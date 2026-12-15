@@ -1,3 +1,4 @@
+import { loadSettings } from '../settings.js';
 import { and, count, desc, eq, isNull, ne } from 'drizzle-orm';
 import { derivePalette, HEX_RE, paletteFromPreset, type Palette } from '@kotoba/shared';
 import { audit } from '../audit.js';
@@ -51,12 +52,20 @@ function resolvePalette(
   return HEX_RE.test(primary) ? { presetId: null, ...derivePalette(primary) } : null;
 }
 
+/** Built-in rules plus the labels a superadmin reserved in the settings (ADM-7). */
+async function checkLabel(ctx: AuthContext, label: string) {
+  const problem = checkSiteLabel(label);
+  if (problem) return problem;
+  const settings = await loadSettings(ctx.db, ctx.config);
+  return settings['hostnames.reserved'].includes(label) ? ('reserved' as const) : null;
+}
+
 /** Is `label` usable for a new site? Banned-word hits are not flagged here (live typing). */
 export async function checkLabelAvailability(
   ctx: AuthContext,
   label: string,
 ): Promise<{ available: true } | { available: false; reason: 'invalid' | 'reserved' | 'taken' }> {
-  const problem = checkSiteLabel(label);
+  const problem = await checkLabel(ctx, label);
   if (problem) return { available: false, reason: problem };
   const host = platformHostname(label, ctx.config.BASE_DOMAIN);
   const [taken] = await ctx.db
@@ -89,7 +98,7 @@ export async function createSite(
   if (description && description.length > SITE_DESCRIPTION_MAX) {
     return { ok: false, error: { field: 'description', code: 'invalid' } };
   }
-  const labelProblem = checkSiteLabel(label);
+  const labelProblem = await checkLabel(ctx, label);
   if (labelProblem) return { ok: false, error: { field: 'label', code: labelProblem } };
   const profile = catalog.profile(input.profile);
   if (!profile) return { ok: false, error: { field: 'profile', code: 'invalid' } };

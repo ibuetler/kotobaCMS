@@ -187,6 +187,24 @@ body,
   flex-wrap: wrap;
   gap: 0.35rem;
 }
+.token-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.token-meter > label,
+.token-meter > span,
+.token-meter > small {
+  white-space: nowrap;
+}
+.token-meter meter {
+  flex: 1 1 4rem;
+  min-width: 3rem;
+  height: 0.5rem;
+}
 .prompt-actions {
   justify-content: space-between;
   align-items: center;
@@ -1659,4 +1677,105 @@ h2 {
 }
 .word-chips input {
   accent-color: var(--accent);
+}
+
+/* ---- Admin console: overview, tokens, audit, settings ----------------------- */
+.admin-tabs {
+  flex-wrap: wrap;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1.5rem;
+}
+.stat {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: inherit;
+  text-decoration: none;
+}
+a.stat:hover {
+  border-color: var(--accent);
+}
+.stat-value {
+  font-size: 1.4rem;
+  font-weight: 650;
+}
+.stat-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.top-sites {
+  padding-left: 1.4rem;
+}
+.top-sites li {
+  margin: 0.3rem 0;
+}
+.request-table.plain tbody tr {
+  cursor: default;
+}
+.request-table .flags,
+.request-table .actions {
+  white-space: nowrap;
+}
+.request-table .flags .badge + .badge {
+  margin-left: 0.3rem;
+}
+.request-table .actions .btn + .btn {
+  margin-left: 0.4rem;
+}
+.request-table td.negative {
+  color: var(--muted);
+}
+.usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.usage meter {
+  width: 6rem;
+}
+.usage small {
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.badge.ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+.token-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.token-forms form {
+  display: grid;
+  gap: 0.8rem;
+  align-content: start;
+}
+.token-forms h3 {
+  margin: 0;
+}
+.audit-table code.details {
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+.admin-settings {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+}
+.admin-settings h2 {
+  font-size: 1.1rem;
+  margin: 0.5rem 0 0;
+}
+.admin-settings > .btn {
+  justify-self: start;
 }

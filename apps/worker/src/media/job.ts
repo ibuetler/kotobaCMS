@@ -2,6 +2,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import {
+  aiBlockReason,
   approveMedia,
   holdMedia,
   loadBannedTerms,
@@ -9,17 +10,20 @@ import {
   mediaOriginalPath,
   mediaStagingDir,
   notifySiteEvent,
+  recordUsage,
   rejectMedia,
   removeMediaFiles,
   schema,
   sniffImageFormat,
+  type Config,
   type Db,
+  type Mailer,
   type MediaModeration,
 } from '@kotoba/core';
 import { ProviderError, type ImageModerator } from '@kotoba/agent';
 import { ImageError, processImage } from './process.js';
 
-const { media, sites, tokenLedger } = schema;
+const { media, sites } = schema;
 
 export interface MediaJobDeps {
   db: Db;
@@ -27,6 +31,9 @@ export interface MediaJobDeps {
   maxPixels: number;
   /** Null when no AI is configured: everything is held for manual review. */
   moderator: ImageModerator | null;
+  /** For token accounting (TOK-1) and the quota emails. */
+  config: Config;
+  mailer?: Mailer;
   now?: () => Date;
   log: (level: string, msg: string, extra?: Record<string, unknown>) => void;
 }
@@ -112,6 +119,9 @@ export async function handleMediaJob(deps: MediaJobDeps, mediaId: string): Promi
   };
 
   if (!deps.moderator) return held('Automatic image moderation is not configured.');
+  // No AI call when the site's tokens or the global cap are used up (TOK-4, TOK-6).
+  if (await aiBlockReason(deps.db, deps.config, m.siteId, { now: now() }))
+    return held('The AI tokens are used up for now; a person will review the image.');
 
   let result;
   try {
@@ -131,16 +141,18 @@ export async function handleMediaJob(deps: MediaJobDeps, mediaId: string): Promi
   }
 
   // Moderation tokens are charged to the site (TOK-1, MOD-4).
-  await deps.db.insert(tokenLedger).values({
-    siteId: m.siteId,
-    userId: m.uploadedBy,
-    kind: 'image_moderation',
-    provider: deps.moderator.name,
-    model: result.model,
-    inputTokens: result.usage.inputTokens,
-    outputTokens: result.usage.outputTokens,
-    createdAt: now(),
-  });
+  await recordUsage(
+    { db: deps.db, config: deps.config, mailer: deps.mailer, now: now() },
+    {
+      siteId: m.siteId,
+      userId: m.uploadedBy,
+      kind: 'image_moderation',
+      provider: deps.moderator.name,
+      model: result.model,
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+    },
+  );
 
   const moderation: MediaModeration = {
     verdict: result.verdict,

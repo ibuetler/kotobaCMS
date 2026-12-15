@@ -11,3 +11,5 @@ export * from './auth/index.js';
 export * from './sites/index.js';
 export * from './media/index.js';
 export * from './publishing/index.js';
+export * from './settings.js';
+export * from './tokens/index.js';

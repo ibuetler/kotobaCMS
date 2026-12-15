@@ -4,7 +4,15 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { loadConfig, MemoryMailer, siteRepoDir, type Database } from '@kotoba/core';
+import { eq } from 'drizzle-orm';
+import {
+  loadConfig,
+  MemoryMailer,
+  saveSettings,
+  schema,
+  siteRepoDir,
+  type Database,
+} from '@kotoba/core';
 import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
 import { FakeProvider, type FakeStep } from '@kotoba/agent';
 import { buildServer } from '../server.js';
@@ -138,6 +146,66 @@ describe.skipIf(!url)('AI API (integration)', () => {
     });
     await app.agent.settle(id);
     expect((await c.get(`/api/sites/${id}/chat`)).json().running).toBeNull();
+  });
+
+  it('stops AI runs when the tokens are used up and shows the standing', async () => {
+    const { c, id } = await withSite();
+    const chat = (await c.get(`/api/sites/${id}/chat`)).json();
+    expect(chat.tokens).toMatchObject({
+      used: 0,
+      allowance: 500_000,
+      credits: 0,
+      free: false,
+      blocked: false,
+      paused: false,
+    });
+    expect(chat.tokens.contact).toEqual(expect.any(String));
+
+    await database.db
+      .update(schema.sites)
+      .set({ tokenAllowance: 100 })
+      .where(eq(schema.sites.id, id));
+    expect((await c.post(`/api/sites/${id}/runs`, { prompt: 'one' })).statusCode).toBe(202);
+    await app.agent.settle(id);
+    const tokens = (await c.get(`/api/sites/${id}/tokens`)).json();
+    expect(tokens).toMatchObject({
+      used: 110,
+      allowance: 100,
+      customAllowance: true,
+      blocked: true,
+    });
+    // the owner was told by email that the tokens are used up
+    expect(mailer.last('alice@example.com')!.subject).toContain('used up');
+
+    const blocked = await c.post(`/api/sites/${id}/runs`, { prompt: 'two' });
+    expect(blocked.statusCode).toBe(402);
+    expect(blocked.json()).toEqual({ error: 'tokens_exhausted', contact: tokens.contact });
+
+    // credits let it go on
+    await database.db
+      .insert(schema.tokenCredits)
+      .values({ siteId: id, kind: 'topup', amount: 1000 });
+    expect((await c.post(`/api/sites/${id}/runs`, { prompt: 'three' })).statusCode).toBe(202);
+    await app.agent.settle(id);
+    expect((await c.get(`/api/sites/${id}/tokens`)).json()).toMatchObject({
+      used: 220,
+      credits: 890,
+      blocked: false,
+    });
+
+    // the platform cap pauses everyone but superadmins
+    const config = loadConfig({
+      BASE_DOMAIN: 'kotobacms.test',
+      DATABASE_URL: 'postgres://u:p@localhost/db',
+      SESSION_SECRET: 's'.repeat(32),
+      PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
+      DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
+    });
+    await saveSettings(database.db, config, { 'tokens.globalCap': 200 });
+    expect((await c.get(`/api/sites/${id}/tokens`)).json().paused).toBe(true);
+    const paused = await c.post(`/api/sites/${id}/runs`, { prompt: 'four' });
+    expect(paused.statusCode).toBe(503);
+    expect(paused.json()).toEqual({ error: 'ai_paused' });
   });
 
   it('keeps everything private to members', async () => {

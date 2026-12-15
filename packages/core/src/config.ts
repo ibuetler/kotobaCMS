@@ -13,6 +13,12 @@ const intWithDefault = (def: number) =>
     z.coerce.number().int().positive().default(def),
   );
 
+/** Positive integer or unset (`NAME=` in .env): no value. */
+const optionalInt = z.preprocess(
+  (v) => (v === undefined || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+  z.coerce.number().int().positive().optional(),
+);
+
 /** Environment schema. Secrets live in .env only (REQUIREMENT.md §7). */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('production'),
@@ -91,6 +97,10 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   /** Web pages the AI may read per member per hour. */
   AI_WEB_FETCHES_PER_HOUR: intWithDefault(30),
+  /** All sites together per month; unset = no cap (TOK-6). Changeable in the admin console. */
+  AI_GLOBAL_MONTHLY_TOKEN_CAP: optionalInt,
+  /** Default monthly allowance per site (TOK-3). Changeable in the admin console. */
+  FREE_TOKENS_PER_MONTH: intWithDefault(500_000),
 
   /** Limits for a site's draft files (REQUIREMENT.md AI-4). */
   SITE_MAX_BYTES: intWithDefault(50 * 1024 * 1024),
