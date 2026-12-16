@@ -159,7 +159,7 @@ unknown hosts under `BASE_DOMAIN` get a "site not found" page. After changing
 ## Backups
 
 Everything lives in two Docker volumes: `kotobacms_pgdata` (database) and `kotobacms_kotoba-data`
-(site repositories, published snapshots, media, thumbnails). Back up both, plus `.env`:
+(site repositories, published snapshots, media, thumbnails, templates changed in the admin console). Back up both, plus `.env`:
 
 ```bash
 docker compose exec -T postgres pg_dump -U kotoba -Fc kotoba > kotoba-$(date +%F).dump

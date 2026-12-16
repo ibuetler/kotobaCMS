@@ -103,6 +103,7 @@ const ADMIN_TABS = [
   'requests',
   'tokens',
   'users',
+  'templates',
   'words',
   'audit',
   'settings',

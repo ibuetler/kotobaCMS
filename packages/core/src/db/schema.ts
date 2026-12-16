@@ -261,9 +261,33 @@ export const sites = pgTable(
     thumbnailAt: timestamp('thumbnail_at', { withTimezone: true }),
     /** Monthly token allowance set by the superadmin; null = the default (TOK-3). */
     tokenAllowance: integer('token_allowance'),
+    /** Set on the workspace a superadmin uses to edit this starter template (TPL). */
+    templateId: text('template_id'),
   },
   (t) => [index('sites_status_idx').on(t.status)],
 );
+
+/**
+ * Starter templates changed in the admin console (TPL). Built-in templates come from
+ * the repository's `profiles/`; a row overrides them. Null metadata means "as built in";
+ * `filesSavedAt` set means the files live in `DATA_DIR/templates/<id>/files`.
+ */
+export const siteTemplates = pgTable('site_templates', {
+  id: text('id').primaryKey(),
+  builtin: boolean('builtin').notNull().default(false),
+  name: text('name'),
+  description: text('description'),
+  defaultDescription: text('default_description'),
+  prompt: text('prompt'),
+  previewSvg: text('preview_svg'),
+  sortOrder: integer('sort_order'),
+  hidden: boolean('hidden').notNull().default(false),
+  filesSavedAt: timestamp('files_saved_at', { withTimezone: true }),
+  /** The template site open in the editor, if any. */
+  editSiteId: uuid('edit_site_id').references(() => sites.id, { onDelete: 'set null' }),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const siteRole = pgEnum('site_role', ['owner', 'editor']);
 

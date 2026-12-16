@@ -64,6 +64,13 @@
       "when": 1797359519772,
       "tag": "0008_tokens_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797401777965,
+      "tag": "0009_site_templates",
+      "breakpoints": true
     }
   ]
 }

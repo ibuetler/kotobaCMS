@@ -48,23 +48,23 @@ async function walk(dir: string): Promise<string[]> {
 }
 
 /**
- * Builds a site's starter files: `_base/` then the profile's `files/`, placeholders
- * rendered, and `assets/theme.css` generated from the palette.
+ * Builds a site's starter files: the template's sources copied in order (built in:
+ * `_base/` then the profile's `files/`), placeholders rendered, and
+ * `assets/theme.css` generated from the palette. Without `vars` the placeholders
+ * stay, for the workspace a superadmin edits the template in.
  */
 export async function materializeProfile(opts: {
-  profilesDir: string;
-  profileId: string;
+  sources: string[];
   dest: string;
-  vars: Record<string, string>;
+  vars: Record<string, string> | null;
   palette: Palette;
 }): Promise<void> {
   await mkdir(opts.dest, { recursive: true });
-  await cp(path.join(opts.profilesDir, '_base'), opts.dest, { recursive: true });
-  await cp(path.join(opts.profilesDir, opts.profileId, 'files'), opts.dest, { recursive: true });
-  for (const file of await walk(opts.dest)) {
+  for (const source of opts.sources) await cp(source, opts.dest, { recursive: true });
+  for (const file of opts.vars ? await walk(opts.dest) : []) {
     if (!TEXT_EXT.has(path.extname(file))) continue;
     const text = await readFile(file, 'utf8');
-    const rendered = renderTemplate(text, opts.vars);
+    const rendered = renderTemplate(text, opts.vars!);
     if (rendered !== text) await writeFile(file, rendered);
   }
   await mkdir(path.join(opts.dest, 'assets'), { recursive: true });

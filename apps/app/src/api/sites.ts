@@ -42,8 +42,17 @@ function sendSvg(reply: FastifyReply, svg: string) {
     .send(svg);
 }
 
-function siteDetail(site: SiteRow, role: string, hostname: string | null) {
+function siteDetail(
+  site: SiteRow,
+  role: string,
+  hostname: string | null,
+  catalog?: ProfileCatalog,
+) {
+  const template = site.templateId ? catalog?.find(site.templateId) : undefined;
   return {
+    template: site.templateId
+      ? { id: site.templateId, name: template?.name ?? site.templateId }
+      : null,
     id: site.id,
     name: site.name,
     status: site.status,
@@ -148,7 +157,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AuthContext; catalog: Profile
     const { user } = requireUser(req);
     const found = await getSiteForUser(ctx, user, req.params.id);
     if (!found) throw new ApiError(404, 'not_found');
-    return { site: siteDetail(found.site, found.role, found.hostname) };
+    return { site: siteDetail(found.site, found.role, found.hostname, catalog) };
   });
 
   /** The profile thumbnail in the site's own colors (dashboard tiles). */

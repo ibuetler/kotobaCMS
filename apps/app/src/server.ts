@@ -135,6 +135,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     now: deps.now,
   });
   const catalog = deps.catalog ?? new ProfileCatalog(profilesDir, presetsFile);
+  // Templates changed in the admin console (TPL); the built-in ones work without them.
+  await catalog.refresh(deps.database.db, config.DATA_DIR).catch((err: unknown) => {
+    app.log.error({ err }, 'templates could not be loaded; using the built-in ones');
+  });
   let provider = deps.agentProvider;
   if (provider === undefined) {
     const created = createProvider(config);
@@ -146,7 +150,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ctx: authCtx,
     provider,
     events,
-    prompts: new PromptLibrary({ promptsDir, quickActionsDir, profilesDir }),
+    prompts: new PromptLibrary({
+      promptsDir,
+      quickActionsDir,
+      profilePrompt: (id) => catalog.prompt(id),
+    }),
   });
   app.decorate('agent', agent);
   app.decorate('siteEvents', events);

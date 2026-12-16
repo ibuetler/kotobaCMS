@@ -5,6 +5,7 @@ import { ApiError, api } from '../api';
 import { Notice, errorText, formatDate } from '../ui';
 import { AdminRequests } from './AdminRequests';
 import { AdminPublishing } from './AdminPublishing';
+import { AdminTemplates } from './AdminTemplates';
 import { AdminAudit, AdminOverview, AdminSettings, AdminTokens, AdminUsers } from './AdminConsole';
 
 interface QueueEvent {
@@ -441,6 +442,7 @@ const TABS = [
   'requests',
   'tokens',
   'users',
+  'templates',
   'words',
   'audit',
   'settings',
@@ -491,6 +493,8 @@ export function Admin() {
             <AdminTokens />
           ) : tab === 'users' ? (
             <AdminUsers />
+          ) : tab === 'templates' ? (
+            <AdminTemplates />
           ) : tab === 'audit' ? (
             <AdminAudit />
           ) : tab === 'settings' ? (

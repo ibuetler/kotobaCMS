@@ -107,6 +107,8 @@ export const mediaRoutes: FastifyPluginAsync<{
     { config: perMinute(30) },
     async (req, reply) => {
       const { user, site } = await memberSite(req);
+      // Uploads belong to one site; a template must not point at them (TPL).
+      if (site.templateId) throw new ApiError(409, 'template_no_media');
       if (!req.isMultipart()) throw new ApiError(400, 'invalid_input', { field: 'file' });
       const part = await req.file();
       if (!part) throw new ApiError(400, 'invalid_input', { field: 'file' });

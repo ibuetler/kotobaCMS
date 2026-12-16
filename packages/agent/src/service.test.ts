@@ -14,6 +14,7 @@ import {
   loadConfig,
   mediaVariantDir,
   MemoryMailer,
+  openTemplateDraft,
   ProfileCatalog,
   schema,
   siteRepoDir,
@@ -207,6 +208,21 @@ describe.skipIf(!url)('agent service (integration)', () => {
     expect(provider.results().some((r) => toolResultText(r.content).includes('<title>'))).toBe(
       true,
     );
+  });
+
+  it('tells the model when it edits a starter template', async () => {
+    const root = { ...alice, isSuperadmin: true };
+    await catalog.refresh(database.db, dataDir);
+    const draft = await openTemplateDraft(ctx, catalog, root, 'blog');
+    if (!draft.ok) throw new Error(draft.error);
+    const found = await getSiteForUser(ctx, root, draft.siteId);
+    const r = await service.start(root, { site: found!.site, hostname: null }, { prompt: 'Hi' });
+    if (!r.ok) throw new Error(JSON.stringify(r.error));
+    await service.settle(draft.siteId);
+    const context = provider.calls[0]!.system[1]!;
+    expect(context).toContain('This is a starter template');
+    expect(context).toContain('{{site.name}}');
+    expect(context).not.toContain('Address:');
   });
 
   it('feeds earlier chat back as history', async () => {

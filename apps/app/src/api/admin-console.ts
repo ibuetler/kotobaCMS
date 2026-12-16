@@ -98,7 +98,9 @@ export const adminConsoleRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = asyn
         ctx.db
           .select({ n: count() })
           .from(sites)
-          .where(and(ne(sites.status, 'deleted'), isNull(sites.deletedAt))),
+          .where(
+            and(ne(sites.status, 'deleted'), isNull(sites.deletedAt), isNull(sites.templateId)),
+          ),
       ),
       one(ctx.db.select({ n: count() }).from(sites).where(eq(sites.status, 'live'))),
       one(
@@ -219,7 +221,7 @@ export const adminConsoleRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = asyn
       .leftJoin(siteMembers, and(eq(siteMembers.siteId, sites.id), eq(siteMembers.role, 'owner')))
       .leftJoin(users, eq(users.id, siteMembers.userId))
       .leftJoin(hostnames, and(eq(hostnames.siteId, sites.id), eq(hostnames.isPrimary, true)))
-      .where(and(ne(sites.status, 'deleted'), isNull(sites.deletedAt)))
+      .where(and(ne(sites.status, 'deleted'), isNull(sites.deletedAt), isNull(sites.templateId)))
       .orderBy(desc(sites.updatedAt));
     // A site with several owners appears once; it is free if any owner is.
     const bySite = new Map<string, ReturnType<typeof toRow>>();

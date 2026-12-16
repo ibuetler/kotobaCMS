@@ -2,6 +2,13 @@
 
 Each folder is a profile offered by the site wizard (REQUIREMENT.md WIZ-2).
 
+These are the built-in templates. A superadmin can change them, or add new ones, under
+**Admin → Templates**: pages are edited as a draft in the normal site editor (with the AI)
+and saved as the template; name, texts, AI instructions, thumbnail, order and visibility
+are edited in a form. Those changes live in the database and in `DATA_DIR/templates/`
+and win over the files here until the template is reset to its built-in version. Only
+sites created afterwards are affected.
+
 - `profile.json`: id, name, description, default description, page list.
 - `prompt.md`: profile-specific instructions for the AI (used from M3).
 - `preview.svg`: wizard thumbnail. `{{color.<key>}}` placeholders are replaced with the

@@ -19,6 +19,7 @@ import { HistoryPanel } from '../editor/HistoryPanel';
 import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
 import { PublishPanel, publishLabel, usePublishing } from '../editor/PublishPanel';
+import { TemplatePanel } from '../editor/TemplatePanel';
 
 const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
 type Viewport = keyof typeof VIEWPORTS;
@@ -56,7 +57,7 @@ export function EditorShell() {
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [chatWidth, setChatWidth] = useState(initialChatWidth);
   const [dragging, setDragging] = useState(false);
-  const [panel, setPanel] = useState<'chat' | 'media' | 'history' | 'publish'>('chat');
+  const [panel, setPanel] = useState<'chat' | 'media' | 'history' | 'publish' | 'template'>('chat');
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
   // Last scroll offset the preview reported, and the one to restore after a reload.
@@ -223,6 +224,10 @@ export function EditorShell() {
   if (!site) return <p className="page">{t('editor.loading')}</p>;
 
   const width = VIEWPORTS[viewport];
+  const template = site.template;
+  const tabs = template
+    ? (['chat', 'history', 'template'] as const)
+    : (['chat', 'media', 'history', 'publish'] as const);
 
   return (
     <main
@@ -238,12 +243,25 @@ export function EditorShell() {
       )}
       <section className="preview-pane" aria-label={t('editor.preview')}>
         <div className="preview-toolbar">
-          <Link to="/" className="muted" title={t('editor.back')}>
+          <Link
+            to={template ? `/admin?tab=templates&template=${encodeURIComponent(template.id)}` : '/'}
+            className="muted"
+            title={template ? t('editor.template.back') : t('editor.back')}
+          >
             ←
           </Link>
           <span className="site-title">
             <strong>{site.name}</strong>
-            {publishing.publishing ? (
+            {template ? (
+              <button
+                type="button"
+                className="badge template"
+                title={t('editor.template.open')}
+                onClick={() => setPanel('template')}
+              >
+                {t('editor.template.badge')}
+              </button>
+            ) : publishing.publishing ? (
               <button
                 type="button"
                 className={`badge publish-${publishing.publishing.state}${
@@ -339,7 +357,7 @@ export function EditorShell() {
       />
       <aside className="chat" aria-label={t('editor.chat')}>
         <div className="chat-tabs" role="tablist">
-          {(['chat', 'media', 'history', 'publish'] as const).map((p) => (
+          {tabs.map((p) => (
             <button
               key={p}
               type="button"
@@ -354,14 +372,21 @@ export function EditorShell() {
                   ? t('editor.media')
                   : p === 'history'
                     ? t('editor.history')
-                    : t('publish.tab')}
+                    : p === 'template'
+                      ? t('editor.template.tab')
+                      : t('publish.tab')}
             </button>
           ))}
           {!connected && <small className="muted offline">{t('editor.offline')}</small>}
         </div>
         {/* Both stay mounted so neither misses events while hidden. */}
         <div className="chat-body" hidden={panel !== 'chat'}>
-          <ChatPanel siteId={site.id} subscribe={subscribe} attachments={attachments} />
+          <ChatPanel
+            siteId={site.id}
+            subscribe={subscribe}
+            attachments={attachments}
+            uploads={!template}
+          />
         </div>
         <div className="chat-body" hidden={panel !== 'media'}>
           <MediaPanel
@@ -376,9 +401,15 @@ export function EditorShell() {
         <div className="chat-body" hidden={panel !== 'history'}>
           <HistoryPanel siteId={site.id} subscribe={subscribe} />
         </div>
-        <div className="chat-body" hidden={panel !== 'publish'}>
-          <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing} />
-        </div>
+        {template ? (
+          <div className="chat-body" hidden={panel !== 'template'}>
+            <TemplatePanel template={template} />
+          </div>
+        ) : (
+          <div className="chat-body" hidden={panel !== 'publish'}>
+            <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing} />
+          </div>
+        )}
       </aside>
     </main>
   );

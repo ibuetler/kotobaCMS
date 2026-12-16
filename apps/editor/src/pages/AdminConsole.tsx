@@ -9,7 +9,7 @@ import { Button, Notice, errorText, formatDate } from '../ui';
 const n = (v: number) => v.toLocaleString();
 const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '—');
 
-function useLoad<T>(path: string | null, version = 0) {
+export function useLoad<T>(path: string | null, version = 0) {
   const [data, setData] = useState<{ path: string; value: T } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

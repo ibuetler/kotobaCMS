@@ -176,8 +176,7 @@ export async function createSite(
   const dir = siteRepoDir(ctx.config.DATA_DIR, site.id);
   try {
     await materializeProfile({
-      profilesDir: catalog.profilesDir,
-      profileId: profile.id,
+      sources: catalog.fileSources(profile.id),
       dest: dir,
       palette,
       vars: {

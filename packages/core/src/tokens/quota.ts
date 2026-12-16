@@ -70,6 +70,13 @@ export async function creditBalance(db: DbOrTx, siteId: string): Promise<number>
 
 /** A site is free when any owner is a free-flagged user or a superadmin (TOK-5). */
 export async function isSiteFree(db: DbOrTx, siteId: string): Promise<boolean> {
+  // Template workspaces belong to the platform (TPL).
+  const [site] = await db
+    .select({ templateId: sites.templateId })
+    .from(sites)
+    .where(eq(sites.id, siteId))
+    .limit(1);
+  if (site?.templateId) return true;
   const [row] = await db
     .select({ id: users.id })
     .from(siteMembers)

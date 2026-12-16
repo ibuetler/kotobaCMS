@@ -21,6 +21,7 @@ import { siteRoutes } from './sites.js';
 import { aiRoutes } from './ai.js';
 import { mediaRoutes } from './media.js';
 import { adminConsoleRoutes } from './admin-console.js';
+import { adminTemplateRoutes } from './admin-templates.js';
 import { adminRoutes } from './admin.js';
 import { requestRoutes } from './requests.js';
 import { adminPublishingRoutes } from './admin-publishing.js';
@@ -115,6 +116,7 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(mediaRoutes, { ctx, jobs, events });
   await app.register(adminRoutes, { ctx, agent });
   await app.register(adminConsoleRoutes, { ctx });
+  await app.register(adminTemplateRoutes, { ctx, catalog, agent });
   await app.register(publishingRoutes, { ctx, jobs, agent });
   await app.register(adminPublishingRoutes, { ctx, jobs });
   await app.register(requestRoutes, { ctx });

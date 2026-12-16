@@ -162,10 +162,13 @@ export function ChatPanel({
   siteId,
   subscribe,
   attachments,
+  uploads = true,
 }: {
   siteId: string;
   subscribe: Subscribe;
   attachments: Attachments;
+  /** Off in template drafts: templates cannot use uploaded images. */
+  uploads?: boolean;
 }) {
   const { user } = useSession();
   const [state, setState] = useState<ChatState | null>(null);
@@ -350,7 +353,7 @@ export function ChatPanel({
 
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
     const files = imageFiles(e.clipboardData);
-    if (!files.length) return;
+    if (!uploads || !files.length) return;
     e.preventDefault();
     attachments.addFiles(files);
   }
@@ -358,7 +361,7 @@ export function ChatPanel({
   function onDrop(e: DragEvent) {
     e.preventDefault();
     setDropOver(false);
-    attachments.addFiles(imageFiles(e.dataTransfer));
+    if (uploads) attachments.addFiles(imageFiles(e.dataTransfer));
   }
 
   function stop() {
@@ -480,7 +483,7 @@ export function ChatPanel({
           />
           <div className="row prompt-actions">
             <small id="prompt-hint" className="hint">
-              {t('editor.promptHint')} {t('editor.attachHint')}
+              {t('editor.promptHint')} {uploads && t('editor.attachHint')}
               <span className="chat-request-links">
                 <Link
                   className="chat-request-link"
@@ -493,25 +496,29 @@ export function ChatPanel({
                 </Link>
               </span>
             </small>
-            <button
-              type="button"
-              className="btn small"
-              disabled={!aiOpen || attachments.items.length >= MAX_ATTACHMENTS}
-              onClick={() => fileInput.current?.click()}
-            >
-              {t('editor.attach')}
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*,.heic,.heif,.svg"
-              multiple
-              hidden
-              onChange={(e) => {
-                attachments.addFiles(Array.from(e.target.files ?? []));
-                e.target.value = '';
-              }}
-            />
+            {uploads && (
+              <>
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={!aiOpen || attachments.items.length >= MAX_ATTACHMENTS}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {t('editor.attach')}
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*,.heic,.heif,.svg"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    attachments.addFiles(Array.from(e.target.files ?? []));
+                    e.target.value = '';
+                  }}
+                />
+              </>
+            )}
             {running && mine ? (
               <button type="button" className="btn danger" onClick={stop}>
                 {t('editor.stop')}

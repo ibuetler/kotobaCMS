@@ -446,6 +446,24 @@ export class AgentService {
   private siteContext(target: SiteForRun): string {
     const { site, hostname } = target;
     const profilePrompt = this.deps.prompts.profilePrompt(site.profile);
+    if (site.templateId) {
+      return [
+        '# This is a starter template, not a site',
+        `You are editing the "${site.name}" template (id: ${site.templateId}). New sites are`,
+        'created as a copy of these files. Write it for any future owner of such a site.',
+        'Keep these placeholders where the real values belong; they are replaced when a',
+        'site is created: {{site.name}}, {{site.description}}, {{site.lang}}, {{year}}.',
+        'Never replace them with example values. Use sample content that the owner will',
+        'obviously change. Uploaded images are not available in templates.',
+        '`assets/theme.css` is generated from the palette for every site; style with its',
+        '`--color-*` custom properties instead of editing it.',
+        profilePrompt
+          ? `\n# Instructions for sites made from this template\n${profilePrompt}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
     return [
       '# This site',
       `Name: ${site.name}`,

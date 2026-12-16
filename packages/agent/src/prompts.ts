@@ -25,8 +25,19 @@ export class PromptLibrary {
   readonly system: string;
   readonly quickActions: QuickAction[];
   private readonly profilePrompts = new Map<string, string>();
+  private readonly lookup?: (profile: string) => string;
 
-  constructor(opts: { promptsDir: string; quickActionsDir: string; profilesDir: string }) {
+  /**
+   * Profile prompts come from `profilePrompt` (the template catalog, which includes
+   * changes made in the admin console) or are read once from `profilesDir`.
+   */
+  constructor(opts: {
+    promptsDir: string;
+    quickActionsDir: string;
+    profilesDir?: string;
+    profilePrompt?: (profile: string) => string;
+  }) {
+    this.lookup = opts.profilePrompt;
     this.system = readFileSync(path.join(opts.promptsDir, 'system.md'), 'utf8').trim();
     this.quickActions = readdirSync(opts.quickActionsDir)
       .filter((f) => f.endsWith('.md'))
@@ -42,8 +53,10 @@ export class PromptLibrary {
         };
       })
       .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-    for (const entry of readdirSync(opts.profilesDir, { withFileTypes: true })) {
-      const file = path.join(opts.profilesDir, entry.name, 'prompt.md');
+    for (const entry of opts.profilesDir
+      ? readdirSync(opts.profilesDir, { withFileTypes: true })
+      : []) {
+      const file = path.join(opts.profilesDir!, entry.name, 'prompt.md');
       if (entry.isDirectory() && existsSync(file))
         this.profilePrompts.set(entry.name, readFileSync(file, 'utf8').trim());
     }
@@ -54,6 +67,6 @@ export class PromptLibrary {
   }
 
   profilePrompt(profile: string): string {
-    return this.profilePrompts.get(profile) ?? '';
+    return this.lookup ? this.lookup(profile) : (this.profilePrompts.get(profile) ?? '');
   }
 }

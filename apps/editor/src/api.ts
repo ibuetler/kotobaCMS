@@ -168,6 +168,8 @@ export interface AdminFeatureRequest extends FeatureRequest {
 }
 
 export interface SiteDetail extends SiteSummary {
+  /** Set on the workspace a superadmin edits a starter template in. */
+  template: { id: string; name: string } | null;
   palette: Palette;
   contentLanguage: string;
   description: string | null;

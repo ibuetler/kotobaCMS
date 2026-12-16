@@ -13,3 +13,4 @@ export * from './media/index.js';
 export * from './publishing/index.js';
 export * from './settings.js';
 export * from './tokens/index.js';
+export * from './templates/index.js';

@@ -1779,3 +1779,114 @@ a.stat:hover {
 .admin-settings > .btn {
   justify-self: start;
 }
+
+/* ---- Starter templates (TPL) ---------------------------------------------------- */
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 1rem 0 0;
+  list-style: none;
+}
+.template-card {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  align-content: start;
+}
+.template-card:hover,
+.template-card:focus-visible {
+  border-color: var(--accent);
+}
+.template-card img,
+.template-head img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-bottom: 1px solid var(--border);
+}
+.template-card-body {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 1rem 1rem;
+}
+.template-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.template-detail {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 56rem;
+}
+.template-detail > p:first-child {
+  margin: 0;
+}
+.template-head {
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.template-head img {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.template-head h2 {
+  margin: 0 0 0.4rem;
+}
+.template-head .actions,
+.template-panel .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0.4rem;
+}
+@media (max-width: 640px) {
+  .template-head {
+    grid-template-columns: 1fr;
+  }
+}
+.admin-settings textarea.code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.8rem;
+}
+.admin-settings .field.inline input {
+  max-width: 8rem;
+}
+.template-panel {
+  display: grid;
+  gap: 0.7rem;
+  align-content: start;
+  padding: 1rem;
+}
+.template-panel p {
+  margin: 0;
+}
+.template-panel .actions {
+  align-items: start;
+}
+.template-panel h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+.template-panel ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.badge.template {
+  border-color: var(--accent);
+  color: var(--accent);
+}

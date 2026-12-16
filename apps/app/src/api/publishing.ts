@@ -42,6 +42,8 @@ export const publishingRoutes: FastifyPluginAsync<{
     const found = await getSiteForUser(ctx, user, siteId);
     if (!found) throw new ApiError(404, 'not_found');
     if (write && found.role === 'editor') throw new ApiError(403, 'owner_only');
+    // Template workspaces are never published (TPL).
+    if (write && found.site.templateId) throw new ApiError(409, 'template_site');
     return { user, site: found.site };
   };
 
