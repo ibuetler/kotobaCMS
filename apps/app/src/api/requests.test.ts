@@ -131,6 +131,51 @@ describe.skipIf(!url)('feature requests (integration)', () => {
     expect(mailer.sent.length).toBe(count);
   });
 
+  it('takes images with a request and shows them only to the sender and superadmins', async () => {
+    const root = await superadmin();
+    const alice = await member('alice');
+    const bob = await member('bob');
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64, 1),
+    ]);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 2)]);
+    const fields = { title: 'Pictures please', body: 'A picture says more than words.' };
+    const image = (data: Buffer, filename = 'a.png') => ({ name: 'image', filename, data });
+
+    const sent = await alice.form('/api/requests', fields, [image(png), image(jpeg, 'b.jpg')]);
+    expect(sent.statusCode).toBe(201);
+    const request = sent.json().request;
+    expect(request.images).toHaveLength(2);
+    expect(mailer.last()!.text).toContain('2 images are attached');
+
+    const first = await alice.get(request.images[0]);
+    expect(first.statusCode).toBe(200);
+    expect(first.headers['content-type']).toBe('image/png');
+    expect(first.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(first.rawPayload.equals(png)).toBe(true);
+    expect((await alice.get(request.images[1])).headers['content-type']).toBe('image/jpeg');
+    expect((await alice.get('/api/requests')).json().requests[0].images).toEqual(request.images);
+    expect((await bob.get(request.images[0])).statusCode).toBe(404);
+    expect((await root.get(request.images[0])).statusCode).toBe(200);
+    const admin = (await root.get(`/api/admin/requests/${request.id}`)).json().request;
+    expect(admin.images).toEqual(request.images);
+
+    // Only real PNG, JPEG, GIF or WebP; at most four; nothing is kept on refusal.
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    const bad = await alice.form('/api/requests', fields, [image(png), image(svg, 'x.png')]);
+    expect(bad.json()).toEqual({ error: 'request_image_unsupported' });
+    const many = await alice.form(
+      '/api/requests',
+      fields,
+      [1, 2, 3, 4, 5].map(() => image(png)),
+    );
+    expect(many.json()).toMatchObject({ error: 'request_too_many_images', max: 4 });
+    const missing = await alice.form('/api/requests', { title: 'No body' }, [image(png)]);
+    expect(missing.statusCode).toBe(400);
+    expect((await alice.get('/api/requests')).json().requests).toHaveLength(1);
+  });
+
   it('keeps requests private and ignores sites the member cannot open', async () => {
     const alice = await member('alice');
     const bob = await member('bob');

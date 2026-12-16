@@ -4,6 +4,7 @@ import { t, type MessageKey } from '@kotoba/shared';
 import { ApiError, api, type AdminFeatureRequest, type FeatureRequest } from '../api';
 import { Button, Notice, errorText, formatDate } from '../ui';
 import { RequestStatus } from './Requests';
+import { RequestImageList } from '../requestImages';
 
 const STATUSES: FeatureRequest['status'][] = ['open', 'planned', 'done', 'declined'];
 const STATES = ['open', 'closed', 'all'] as const;
@@ -139,6 +140,12 @@ function RequestList({
                     >
                       {r.title}
                     </Link>
+                    {r.images.length > 0 && (
+                      <span className="muted small">
+                        {' '}
+                        · {t('requests.images.count', { n: String(r.images.length) })}
+                      </span>
+                    )}
                     {r.reply && <span className="muted small"> · {t('requests.answered')}</span>}
                   </td>
                   <td>
@@ -260,6 +267,7 @@ function RequestDetail({
               </dd>
             </dl>
             <p className="request-body">{request.body}</p>
+            <RequestImageList images={request.images} title={request.title} />
           </article>
 
           <aside className="card request-admin">

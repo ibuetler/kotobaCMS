@@ -1,10 +1,11 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
-import { api, type FeatureRequest, type SiteDetail } from '../api';
+import { api, postForm, type FeatureRequest, type SiteDetail } from '../api';
 import type { RequestPrefill } from '../editor/ChatPanel';
 import { Button, Field, Notice, errorText, formatDate } from '../ui';
 import { RequestSentDialog, useRequestSent, type RequestSentState } from '../requestSent';
+import { RequestImageList, RequestImagePicker, useRequestImages } from '../requestImages';
 
 export function RequestStatus({ status }: { status: FeatureRequest['status'] }) {
   return (
@@ -30,6 +31,7 @@ export function Requests() {
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<FeatureRequest[] | null>(null);
   const bodyId = useId();
+  const pictures = useRequestImages();
 
   const load = () =>
     api<{ requests: FeatureRequest[] }>('/api/requests')
@@ -57,11 +59,19 @@ export function Requests() {
     setBusy(true);
     setError(null);
     try {
-      await api('/api/requests', {
-        title,
-        body,
-        ...(siteId && site ? { siteId } : {}),
-      });
+      const fields = { title, body, ...(siteId && site ? { siteId } : {}) };
+      if (pictures.images.length) {
+        // With pictures: one multipart request, the fields first.
+        const form = new FormData();
+        for (const [k, v] of Object.entries(fields)) form.append(k, v);
+        pictures.images.forEach((img, i) =>
+          form.append('image', img.blob, `image-${i + 1}.${img.blob.type.split('/')[1]}`),
+        );
+        await postForm('/api/requests', form);
+      } else {
+        await api('/api/requests', fields);
+      }
+      pictures.clear();
       const state: RequestSentState = { requestSent: title.trim() };
       // From the editor: straight back to it; the pop-up shows there.
       if (siteId && site) {
@@ -110,12 +120,14 @@ export function Requests() {
               maxLength={4000}
               value={body}
               onChange={(e) => setBody(e.target.value)}
+              onPaste={pictures.onPaste}
               aria-describedby={`${bodyId}-hint`}
             />
             <small id={`${bodyId}-hint`} className="hint">
               {t('requests.field.bodyHint')}
             </small>
           </div>
+          <RequestImagePicker state={pictures} />
           {site && <p className="muted small">{t('requests.field.site', { site })}</p>}
           <Button type="submit" variant="primary" busy={busy}>
             {t('requests.submit')}
@@ -143,6 +155,7 @@ export function Requests() {
                 {r.siteName && <> · {t('requests.fromSite', { site: r.siteName })}</>}
               </p>
               <p className="request-body">{r.body}</p>
+              <RequestImageList images={r.images} title={r.title} />
               {r.reply && (
                 <div className="request-reply">
                   <small>{t('requests.reply')}</small>

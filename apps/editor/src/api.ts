@@ -21,7 +21,11 @@ export class ApiError extends Error {
         min: PASSWORD_MIN_LENGTH,
         until: this.until ? new Date(this.until).toLocaleTimeString() : '',
         max:
-          typeof max === 'number' ? (this.code === 'media_too_large' ? formatBytes(max) : max) : '',
+          typeof max === 'number'
+            ? this.code === 'media_too_large' || this.code === 'request_image_too_large'
+              ? formatBytes(max)
+              : max
+            : '',
         needed: typeof this.data.needed === 'number' ? this.data.needed.toLocaleString() : '',
         left: typeof this.data.left === 'number' ? this.data.left.toLocaleString() : '',
       });
@@ -71,6 +75,11 @@ export async function api<T = unknown>(path: string, body?: unknown, method?: st
 export async function uploadFile<T>(path: string, file: Blob, name: string): Promise<T> {
   const form = new FormData();
   form.append('file', file, name);
+  return postForm<T>(path, form);
+}
+
+/** Sends form fields and files (multipart) and returns the JSON answer. */
+export async function postForm<T>(path: string, form: FormData): Promise<T> {
   const res = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
@@ -157,6 +166,8 @@ export interface FeatureRequest {
   status: 'open' | 'planned' | 'done' | 'declined';
   reply: string | null;
   siteName: string | null;
+  /** Addresses of attached images. */
+  images: string[];
   createdAt: string;
   updatedAt: string;
 }

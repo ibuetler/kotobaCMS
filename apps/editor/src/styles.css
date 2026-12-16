@@ -1438,6 +1438,70 @@ h2 {
   margin: 0.25rem 0 0;
   white-space: pre-wrap;
 }
+.request-images {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.request-images.drop-over {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.request-images-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+}
+.request-images-error {
+  margin: 0;
+  color: var(--danger);
+}
+.request-thumbs {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.request-thumbs li {
+  position: relative;
+}
+.request-thumbs img {
+  display: block;
+  width: 8rem;
+  height: 6rem;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--soft);
+}
+.request-thumbs a:focus-visible img {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.request-thumb-remove {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.request-thumb-remove:hover,
+.request-thumb-remove:focus-visible {
+  border-color: var(--danger);
+  color: var(--danger);
+}
 .request-admin {
   display: grid;
   gap: 0.9rem;

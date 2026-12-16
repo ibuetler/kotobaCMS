@@ -654,3 +654,20 @@ export const featureRequests = pgTable(
     index('feature_requests_user_idx').on(t.userId),
   ],
 );
+
+/** Screenshots and pictures attached to a feature request (files in DATA_DIR/requests). */
+export const featureRequestImages = pgTable(
+  'feature_request_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => featureRequests.id, { onDelete: 'cascade' }),
+    /** jpeg, png, gif or webp, from the file's bytes. */
+    format: text('format').notNull(),
+    bytes: integer('bytes').notNull(),
+    position: integer('position').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('feature_request_images_request_idx').on(t.requestId)],
+);

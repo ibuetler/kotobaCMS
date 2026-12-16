@@ -138,7 +138,13 @@ export const emails = {
   featureRequested: (
     to: string,
     username: string,
-    p: { title: string; body: string; requestedBy: string; siteName: string | null },
+    p: {
+      title: string;
+      body: string;
+      requestedBy: string;
+      siteName: string | null;
+      images?: number;
+    },
     url: string,
   ) =>
     build(
@@ -151,6 +157,11 @@ export const emails = {
           : `${p.requestedBy} sent a feature request:`,
         p.title,
         ...p.body.split(/\n{2,}/).slice(0, 10),
+        ...(p.images
+          ? [
+              `${p.images === 1 ? 'One image is' : `${p.images} images are`} attached; open the request to see them.`,
+            ]
+          : []),
       ],
       { url, label: 'Open feature requests' },
     ),

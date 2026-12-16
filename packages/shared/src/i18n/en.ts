@@ -68,6 +68,16 @@ export const en = {
   'requests.field.body': 'Details',
   'requests.field.bodyHint': 'What were you trying to do, and what got in the way?',
   'requests.field.site': 'Sent while editing “{site}”.',
+  'requests.images.add': 'Add images',
+  'requests.images.hint':
+    'Up to {max} screenshots or pictures: choose them, drag them here or paste them into the description.',
+  'requests.images.pasted': 'Pasted image',
+  'requests.images.remove': 'Remove image {name}',
+  'requests.images.tooMany': 'At most {max} images per request.',
+  'requests.images.unreadable':
+    '{name} could not be read. Please use a PNG, JPEG, GIF or WebP image.',
+  'requests.images.alt': 'Image {n} of “{title}”',
+  'requests.images.count': 'Images: {n}',
   'requests.submit': 'Send request',
   'requests.sentDialog.title': 'Thank you! Your feature request was sent',
   'requests.sentDialog.body':
@@ -633,6 +643,9 @@ export const en = {
   'apiError.prompt_rate_limited':
     'You have sent many requests in the last hour. Please wait a little.',
   'apiError.site_suspended': 'This site is suspended.',
+  'apiError.request_image_unsupported': 'Images must be PNG, JPEG, GIF or WebP.',
+  'apiError.request_image_too_large': 'Each image may be at most {max}.',
+  'apiError.request_too_many_images': 'At most {max} images per request.',
   'apiError.no_languages': 'This site has no further languages yet.',
   'apiError.translation_limit':
     'This translation needs about {needed} characters, but only {left} DeepL characters are left this month. Ask the administrator, or choose fewer languages.',
