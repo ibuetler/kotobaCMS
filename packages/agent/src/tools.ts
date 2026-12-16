@@ -27,6 +27,8 @@ export interface SiteInfo {
   extraLanguages: string[];
   description: string | null;
   palette: unknown;
+  /** Today's date (YYYY-MM-DD, UTC), e.g. for expiry dates. */
+  today?: string;
 }
 
 /** One line of the activity log shown in the chat (ED-4). */
@@ -310,7 +312,8 @@ export const TOOLS = [
   def({
     spec: {
       name: 'get_site_info',
-      description: 'Site name, hostnames, starter profile, color palette and content language.',
+      description:
+        "Site name, hostnames, starter profile, color palette, content languages and today's date.",
       inputSchema: obj({}, []),
     },
     schema: z.object({}),

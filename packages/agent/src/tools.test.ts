@@ -63,6 +63,7 @@ beforeEach(async () => {
       extraLanguages: [],
       description: null,
       palette: {},
+      today: '2026-12-16',
     },
     media: fakeMedia,
     web: null,
@@ -124,6 +125,11 @@ describe('agent tools stay inside the workspace', () => {
     expect(w.isError).toBe(false);
     expect((await run('list_files', {})).content).toContain('.well-known/security.txt');
     expect((await run('write_file', { path: '.git/x.txt', content: 'x' })).isError).toBe(true);
+  });
+
+  it("tells the AI the site settings and today's date", async () => {
+    const out = await run('get_site_info', {});
+    expect(out.content).toContain('"today": "2026-12-16"');
   });
 
   it('reads and edits files', async () => {

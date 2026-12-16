@@ -624,6 +624,7 @@ export class AgentService {
               extraLanguages: target.site.extraLanguages,
               description: target.site.description,
               palette: target.site.palette,
+              today: ctx.now().toISOString().slice(0, 10),
             },
           },
           onEvent: (e) =>
