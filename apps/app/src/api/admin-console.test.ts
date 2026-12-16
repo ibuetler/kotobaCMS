@@ -156,6 +156,9 @@ describe.skipIf(!url)('admin console (integration)', () => {
     });
 
     // settings: validated, and reserved names stop new sites
+    const current = (await root.get('/api/admin/settings')).json();
+    expect(current.settings['translation.monthlyCharacters']).toBe(500_000);
+    expect(current.translation).toMatchObject({ deepl: false, used: 0, limit: 500_000 });
     const bad = await root.req('PUT', '/api/admin/settings', { 'tokens.warnPercent': 10 });
     expect(bad.statusCode).toBe(400);
     const saved = await root.req('PUT', '/api/admin/settings', {

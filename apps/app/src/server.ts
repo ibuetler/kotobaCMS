@@ -20,6 +20,8 @@ import {
 import { presetsFile, profilesDir, promptsDir, quickActionsDir } from './paths.js';
 import {
   AgentService,
+  createDeepL,
+  type Translator,
   createProvider,
   PromptLibrary,
   SiteEvents,
@@ -41,6 +43,8 @@ export interface ServerDeps {
   catalog?: ProfileCatalog;
   /** AI provider; undefined = from config, null = AI off. */
   agentProvider?: AgentProvider | null;
+  /** DeepL; undefined = from config (DEEPL_API_KEY), null = off. */
+  translator?: Translator | null;
   /** Background jobs (pg-boss in production; a recorder in tests). */
   jobs?: JobQueue;
   now?: () => Date;
@@ -171,6 +175,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     agent,
     events,
     jobs,
+    translator:
+      deps.translator === undefined
+        ? config.DEEPL_API_KEY
+          ? createDeepL({ apiKey: config.DEEPL_API_KEY })
+          : null
+        : deps.translator,
     constraints: appHost,
   });
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });

@@ -374,6 +374,8 @@ export const aiRuns = pgTable(
     steps: integer('steps').notNull().default(0),
     inputTokens: integer('input_tokens').notNull().default(0),
     outputTokens: integer('output_tokens').notNull().default(0),
+    /** Characters billed by the translation service (DeepL) for this run. */
+    characters: integer('characters').notNull().default(0),
     toolLog: jsonb('tool_log').$type<unknown[]>().notNull().default([]),
     commit: text('commit'),
     error: text('error'),

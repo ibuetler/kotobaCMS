@@ -10,21 +10,26 @@ import {
   schema,
   siteQuota,
   siteRepoDir,
+  translationUsage,
   versionDiff,
   type AuthContext,
 } from '@kotoba/core';
 import {
   PROMPT_MAX_ATTACHMENTS,
   PROMPT_MAX_CHARS,
+  changeLanguages,
+  estimateTranslation,
   languageChangePrompt,
   languageSyncPrompt,
   type AgentService,
+  type ScriptedWork,
+  type Translator,
   type SiteEvent,
   type StartError,
   type SiteEvents,
 } from '@kotoba/agent';
 import { eq } from 'drizzle-orm';
-import { EXTRA_LANGUAGES_MAX, languageInfo } from '@kotoba/shared';
+import { EXTRA_LANGUAGES_MAX, SITE_LANGUAGES, languageInfo } from '@kotoba/shared';
 import { ApiError, parseBody, requireUser } from './http.js';
 
 const runSchema = z.union([
@@ -41,6 +46,8 @@ const languagesSchema = z
   .object({ languages: z.array(z.string().max(10)).max(EXTRA_LANGUAGES_MAX) })
   .strict();
 
+const languageCodes: string[] = SITE_LANGUAGES.map((l) => l.code);
+
 const HEARTBEAT_MS = 20_000;
 /** Streams end after this long; EventSource reconnects and the session is checked again. */
 const STREAM_MAX_MS = 15 * 60_000;
@@ -50,7 +57,9 @@ export const aiRoutes: FastifyPluginAsync<{
   ctx: AuthContext;
   agent: AgentService;
   events: SiteEvents;
-}> = async (app, { ctx, agent, events }) => {
+  /** DeepL; null = the AI translates. */
+  translator: Translator | null;
+}> = async (app, { ctx, agent, events, translator }) => {
   async function memberSite(req: FastifyRequest<{ Params: { id: string } }>) {
     const { user } = requireUser(req);
     const found = await getSiteForUser(ctx, user, req.params.id);
@@ -105,7 +114,33 @@ export const aiRoutes: FastifyPluginAsync<{
     return startFailed(result.error);
   });
 
-  /** Further languages (multilingual sites): the AI adds or removes the versions. */
+  /** Whether DeepL can translate between the main language and `codes`. */
+  const deeplFor = (main: string, codes: string[]) =>
+    translator !== null && translator.supports(main) && codes.every((c) => translator.supports(c));
+
+  /** How languages would be added: DeepL or the AI, with DeepL's estimate and budget. */
+  app.get<{ Params: { id: string } }>('/api/sites/:id/languages', async (req) => {
+    const { found } = await memberSite(req);
+    const { site } = found;
+    if (!translator || !translator.supports(site.contentLanguage))
+      return { engine: 'ai', deeplLanguages: [], estimate: null, monthly: null };
+    const settings = await loadSettings(ctx.db, ctx.config);
+    const [estimate, monthly] = await Promise.all([
+      estimateTranslation(siteRepoDir(ctx.config.DATA_DIR, site.id)),
+      translationUsage(ctx.db, settings, ctx.now()),
+    ]);
+    return {
+      engine: 'deepl',
+      deeplLanguages: languageCodes.filter((c) => translator.supports(c)),
+      estimate,
+      monthly: { used: monthly.used, limit: monthly.limit },
+    };
+  });
+
+  /**
+   * Further languages (multilingual sites). With DeepL, the platform translates and
+   * writes the language switcher itself; otherwise the AI does the whole change.
+   */
   app.put<{ Params: { id: string } }>('/api/sites/:id/languages', async (req, reply) => {
     const { user, found, target } = await memberSite(req);
     const { site } = found;
@@ -130,6 +165,31 @@ export const aiRoutes: FastifyPluginAsync<{
     ]
       .filter(Boolean)
       .join(' · ');
+    const dir = siteRepoDir(ctx.config.DATA_DIR, site.id);
+    // Removing needs no translation; adding needs DeepL for every new language.
+    let work: ScriptedWork | undefined;
+    if (!added.length || deeplFor(site.contentLanguage, added)) {
+      if (added.length) await checkTranslationBudget(dir, added.length);
+      work = {
+        engine: added.length ? 'deepl' : 'platform',
+        run: ({ signal, activity }) =>
+          changeLanguages({
+            root: dir,
+            main: site.contentLanguage,
+            added,
+            removed,
+            extra: next,
+            translator,
+            signal,
+            onActivity: activity,
+            limits: {
+              maxFileBytes: ctx.config.SITE_MAX_FILE_BYTES,
+              maxSiteBytes: ctx.config.SITE_MAX_BYTES,
+              maxFiles: ctx.config.SITE_MAX_FILES,
+            },
+          }),
+      };
+    }
     // Saved first, so the run sees the new rules; put back if it cannot start.
     await setLanguages(site.id, next);
     const result = await agent.start(
@@ -139,10 +199,14 @@ export const aiRoutes: FastifyPluginAsync<{
         task: {
           kind: 'languages',
           display,
-          prompt: languageChangePrompt({ main: site.contentLanguage, added, removed }),
+          prompt: work
+            ? display
+            : languageChangePrompt({ main: site.contentLanguage, added, removed }),
+          work,
           // Nothing translated (failed, stopped or no changes): the old languages apply.
-          onDone: async (commit) => {
-            if (commit) return;
+          onDone: async (commit, completed) => {
+            // Platform work that finished is right even when no file changed.
+            if (commit || (work && completed)) return;
             await setLanguages(site.id, site.extraLanguages);
             await notifySiteEvent(ctx.db, site.id, { type: 'site.changed' });
           },
@@ -172,6 +236,24 @@ export const aiRoutes: FastifyPluginAsync<{
     if (!result.ok) return startFailed(result.error);
     return reply.code(202).send({ runId: result.runId });
   });
+
+  /** Refuses a DeepL translation that would go over this month's characters. */
+  async function checkTranslationBudget(dir: string, languages: number) {
+    const settings = await loadSettings(ctx.db, ctx.config);
+    const [estimate, monthly, remote] = await Promise.all([
+      estimateTranslation(dir),
+      translationUsage(ctx.db, settings, ctx.now()),
+      translator!.usage(),
+    ]);
+    const needed = estimate.characters * languages;
+    const left = Math.max(0, monthly.limit - monthly.used);
+    if (needed > left) throw new ApiError(409, 'translation_limit', { needed, left });
+    if (remote && needed > remote.limit - remote.used)
+      throw new ApiError(409, 'deepl_quota', {
+        needed,
+        left: Math.max(0, remote.limit - remote.used),
+      });
+  }
 
   async function setLanguages(siteId: string, languages: string[]) {
     await ctx.db

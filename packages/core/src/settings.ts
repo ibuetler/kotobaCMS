@@ -23,6 +23,8 @@ export const settingSchemas = {
   'tokens.warnPercent': z.number().int().min(50).max(99),
   /** Shown to members when their tokens are used up (TOK-4, v1: contact information). */
   'tokens.contact': z.string().trim().min(1).max(500),
+  /** DeepL characters per month for all sites together (translation into further languages). */
+  'translation.monthlyCharacters': z.number().int().min(0).max(10_000_000_000),
   /** Site labels reserved on top of the built-in list (§3.3). */
   'hostnames.reserved': z.array(label).max(500),
 } as const;
@@ -38,6 +40,7 @@ export function defaultSettings(config: Config): Settings {
     'tokens.warnPercent': 80,
     'tokens.contact':
       'Write to the kotobaCMS team to get more tokens; the operator adds them by hand for now.',
+    'translation.monthlyCharacters': config.DEEPL_MONTHLY_CHARACTERS,
     'hostnames.reserved': [],
   };
 }

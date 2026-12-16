@@ -271,6 +271,8 @@ export const en = {
   'editor.tool.move_file': 'Moved {path} to {to}',
   'editor.tool.get_site_info': 'Checked the site settings',
   'editor.tool.failed': '{tool} failed: {error}',
+  'editor.tool.translate_page': 'Translated {path} ({to})',
+  'editor.tool.update_languages': 'Updated the language links ({path} files)',
   'editor.history': 'History',
   'languages.tab': 'Languages',
   'languages.title': 'Languages',
@@ -285,6 +287,13 @@ export const en = {
     'Afterwards, every change you ask for is made in all languages, unless you ask for one language only.',
   'languages.howCost':
     'Translating uses AI tokens and can take a few minutes. You can follow it in the chat and undo it in History.',
+  'languages.howAddDeepl':
+    'DeepL translates every page, including header, navigation, footer, page titles and image texts. Language buttons (like DE | EN) are added to every page.',
+  'languages.howCostDeepl':
+    'Translating with DeepL uses no AI tokens and takes about a minute. {left} DeepL characters are left this month for all sites. You can undo it in History.',
+  'languages.estimate': 'About {characters} characters to translate.',
+  'languages.aiFor':
+    'DeepL does not offer {languages}: the AI translates this change and uses tokens.',
   'languages.apply': 'Apply',
   'languages.check': 'Check translations',
   'languages.checkHint': 'Completes pages that are missing or still in the wrong language.',
@@ -488,6 +497,12 @@ export const en = {
   'admin.settings.warnPercent': 'Warn site owners at (percent of the allowance)',
   'admin.settings.contact': 'Contact text when tokens run out',
   'admin.settings.contactHint': 'Shown in the editor and in the emails to site owners.',
+  'admin.settings.translation': 'Translation (DeepL)',
+  'admin.settings.characters': 'DeepL characters per month, all sites',
+  'admin.settings.charactersUsed':
+    'Used this month: {used} of {limit}. Adding a language is refused when it would go over.',
+  'admin.settings.noDeepl':
+    'No DeepL key is set (DEEPL_API_KEY in .env): the AI translates and uses tokens.',
   'admin.settings.hostnames': 'Hostnames',
   'admin.settings.reserved': 'Extra reserved site names',
   'admin.settings.reservedHint':
@@ -619,6 +634,10 @@ export const en = {
     'You have sent many requests in the last hour. Please wait a little.',
   'apiError.site_suspended': 'This site is suspended.',
   'apiError.no_languages': 'This site has no further languages yet.',
+  'apiError.translation_limit':
+    'This translation needs about {needed} characters, but only {left} DeepL characters are left this month. Ask the administrator, or choose fewer languages.',
+  'apiError.deepl_quota':
+    'The DeepL account has only {left} characters left, about {needed} are needed. Ask the administrator.',
   'apiError.template_not_found': 'This template does not exist.',
   'apiError.template_not_builtin': 'Only built-in templates can be reset.',
   'apiError.template_builtin': 'Built-in templates cannot be deleted; hide them instead.',

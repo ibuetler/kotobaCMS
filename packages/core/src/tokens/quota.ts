@@ -2,6 +2,7 @@ import { and, eq, gte, or, sql } from 'drizzle-orm';
 import type { Config } from '../config.js';
 import type { Db, DbOrTx } from '../db/client.js';
 import {
+  aiRuns,
   quotaNotices,
   siteMembers,
   sites,
@@ -124,6 +125,29 @@ export async function globalUsage(db: DbOrTx, settings: Settings, now: Date): Pr
   const used = await usedSince(db, monthStart(now));
   const cap = settings['tokens.globalCap'];
   return { period: periodOf(now), used, cap, reached: cap !== null && used >= cap };
+}
+
+export interface TranslationUsage {
+  period: string;
+  /** Characters the translation service (DeepL) billed this month, all sites. */
+  used: number;
+  limit: number;
+}
+
+export async function translationUsage(
+  db: DbOrTx,
+  settings: Settings,
+  now: Date,
+): Promise<TranslationUsage> {
+  const [row] = await db
+    .select({ n: sql<number>`coalesce(sum(${aiRuns.characters}), 0)::bigint` })
+    .from(aiRuns)
+    .where(gte(aiRuns.startedAt, monthStart(now)));
+  return {
+    period: periodOf(now),
+    used: Number(row?.n ?? 0),
+    limit: settings['translation.monthlyCharacters'],
+  };
 }
 
 /** Why an AI call may not run now, or null. Superadmins are only stopped by nothing. */

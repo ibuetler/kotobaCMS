@@ -99,6 +99,13 @@ const envSchema = z.object({
   AI_WEB_FETCHES_PER_HOUR: intWithDefault(30),
   /** All sites together per month; unset = no cap (TOK-6). Changeable in the admin console. */
   AI_GLOBAL_MONTHLY_TOKEN_CAP: optionalInt,
+  /**
+   * DeepL API key for translating sites into further languages; without it the AI
+   * translates. Free keys end in `:fx` and use DeepL's free endpoint.
+   */
+  DEEPL_API_KEY: optionalString,
+  /** DeepL characters per month for all sites; changeable in the admin console. */
+  DEEPL_MONTHLY_CHARACTERS: intWithDefault(500_000),
   /** Default monthly allowance per site (TOK-3). Changeable in the admin console. */
   FREE_TOKENS_PER_MONTH: intWithDefault(500_000),
 

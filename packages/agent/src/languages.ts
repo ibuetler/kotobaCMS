@@ -24,11 +24,11 @@ export function languageRules(main: string, extra: string[]): string | null {
     '- Apply a change to every language version, translated, unless the member asks for one language only. Create new pages in every language; delete or rename them in every language.',
     '- Everything a visitor can read is translated: header, navigation, footer, buttons, forms, page titles, meta and Open Graph descriptions, alt texts, aria labels, the 404 page and feeds. Names, brands and code stay as they are.',
     `- Every page has \`<html lang="…">\` for its language and \`<link rel="alternate" hreflang="…" href="…">\` for all versions (${all.join(', ')}), relative URLs only.`,
-    `- The header of every page has a language switcher: a small list of links showing the language codes in capitals (${all
+    `- The header of every page has a language switcher with this markup, the codes in capitals (${all
       .map((c) => c.toUpperCase())
       .join(
         ' | ',
-      )}), each pointing to the same page in that language, with \`lang\` and \`hreflang\` on each link, \`aria-current="true"\` on the current language, and an accessible label for the list. Keep it identical in structure on all pages.`,
+      )}), each link pointing to the same page in that language: \`<nav class="kotoba-languages" data-kotoba="languages" aria-label="(the word for Language)"><ul><li><a href="…" lang="de" hreflang="de" title="Deutsch">DE</a></li>…</ul></nav>\`, with \`aria-current="true"\` on the current language. It is styled by \`assets/languages.css\` (linked with \`data-kotoba="languages"\`); keep the markup as it is and copy it into new pages, adjusting the links.`,
     '- Links inside a language version point to pages of the same language.',
   ].join('\n');
 }

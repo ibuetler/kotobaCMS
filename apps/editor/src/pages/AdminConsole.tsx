@@ -701,11 +701,19 @@ interface RuntimeSettings {
   'tokens.globalCap': number | null;
   'tokens.warnPercent': number;
   'tokens.contact': string;
+  'translation.monthlyCharacters': number;
   'hostnames.reserved': string[];
+}
+
+interface TranslationInfo {
+  deepl: boolean;
+  used: number;
+  limit: number;
 }
 
 export function AdminSettings() {
   const [form, setForm] = useState<Record<keyof RuntimeSettings, string> | null>(null);
+  const [translation, setTranslation] = useState<TranslationInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -715,6 +723,7 @@ export function AdminSettings() {
     warn: useId(),
     contact: useId(),
     reserved: useId(),
+    characters: useId(),
   };
 
   const fill = (s: RuntimeSettings) =>
@@ -723,12 +732,16 @@ export function AdminSettings() {
       'tokens.globalCap': s['tokens.globalCap'] === null ? '' : String(s['tokens.globalCap']),
       'tokens.warnPercent': String(s['tokens.warnPercent']),
       'tokens.contact': s['tokens.contact'],
+      'translation.monthlyCharacters': String(s['translation.monthlyCharacters']),
       'hostnames.reserved': s['hostnames.reserved'].join('\n'),
     });
 
   useEffect(() => {
-    api<{ settings: RuntimeSettings }>('/api/admin/settings')
-      .then((r) => fill(r.settings))
+    api<{ settings: RuntimeSettings; translation: TranslationInfo }>('/api/admin/settings')
+      .then((r) => {
+        fill(r.settings);
+        setTranslation(r.translation);
+      })
       .catch((err: unknown) => setError(errorText(err)));
   }, []);
 
@@ -743,7 +756,7 @@ export function AdminSettings() {
     setBusy(true);
     setMessage(null);
     try {
-      const r = await api<{ settings: RuntimeSettings }>(
+      const r = await api<{ settings: RuntimeSettings; translation: TranslationInfo }>(
         '/api/admin/settings',
         {
           'tokens.freePerMonth': int(form['tokens.freePerMonth']),
@@ -751,6 +764,7 @@ export function AdminSettings() {
             form['tokens.globalCap'].trim() === '' ? null : int(form['tokens.globalCap']),
           'tokens.warnPercent': int(form['tokens.warnPercent']),
           'tokens.contact': form['tokens.contact'],
+          'translation.monthlyCharacters': int(form['translation.monthlyCharacters']),
           'hostnames.reserved': form['hostnames.reserved']
             .split(/[\s,]+/)
             .map((s) => s.trim().toLowerCase())
@@ -759,6 +773,7 @@ export function AdminSettings() {
         'PUT',
       );
       fill(r.settings);
+      setTranslation(r.translation);
       setMessage({ kind: 'success', text: t('admin.settings.saved') });
     } catch (err) {
       setMessage({
@@ -821,6 +836,27 @@ export function AdminSettings() {
           onChange={(e) => set('tokens.contact')(e.target.value)}
         />
         <small className="hint">{t('admin.settings.contactHint')}</small>
+      </div>
+      <h2>{t('admin.settings.translation')}</h2>
+      <div className="field">
+        <label htmlFor={ids.characters}>{t('admin.settings.characters')}</label>
+        <input
+          id={ids.characters}
+          inputMode="numeric"
+          required
+          aria-describedby={`${ids.characters}-hint`}
+          value={form['translation.monthlyCharacters']}
+          onChange={(e) => set('translation.monthlyCharacters')(e.target.value)}
+        />
+        <small className="hint" id={`${ids.characters}-hint`}>
+          {translation &&
+            (translation.deepl
+              ? t('admin.settings.charactersUsed', {
+                  used: translation.used.toLocaleString(),
+                  limit: translation.limit.toLocaleString(),
+                })
+              : t('admin.settings.noDeepl'))}
+        </small>
       </div>
       <h2>{t('admin.settings.hostnames')}</h2>
       <div className="field">

@@ -6,6 +6,13 @@ import type { Subscribe } from './events';
 
 const nameOf = (code: string) => languageInfo(code)?.name ?? code;
 
+interface TranslationInfo {
+  engine: 'deepl' | 'ai';
+  deeplLanguages: string[];
+  estimate: { pages: number; characters: number } | null;
+  monthly: { used: number; limit: number } | null;
+}
+
 /**
  * Multilingual sites: the member ticks further languages, the AI translates every
  * page into a folder per language and adds a language switcher.
@@ -24,7 +31,14 @@ export function LanguagesPanel({
   const [busy, setBusy] = useState<'apply' | 'check' | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<TranslationInfo | null>(null);
   const hintId = useId();
+
+  useEffect(() => {
+    api<TranslationInfo>(`/api/sites/${encodeURIComponent(site.id)}/languages`)
+      .then(setInfo)
+      .catch(() => setInfo(null));
+  }, [site.id]);
   const canChange = site.role !== 'editor';
 
   useEffect(
@@ -40,6 +54,9 @@ export function LanguagesPanel({
   const removed = site.extraLanguages.filter((c) => !chosen.includes(c));
   const changed = added.length > 0 || removed.length > 0;
   const full = chosen.length >= EXTRA_LANGUAGES_MAX;
+  const deepl = info?.engine === 'deepl';
+  const notDeepl = deepl ? added.filter((c) => !info.deeplLanguages.includes(c)) : [];
+  const viaDeepl = deepl && notDeepl.length === 0;
 
   function toggle(code: string, on: boolean) {
     setChosen((c) => (on ? [...c, code] : c.filter((x) => x !== code)));
@@ -117,12 +134,30 @@ export function LanguagesPanel({
               {t('languages.willRemove', { languages: removed.map(nameOf).join(', ') })}
             </span>
           )}
+          {notDeepl.length > 0 && (
+            <span className="block">
+              {t('languages.aiFor', { languages: notDeepl.map(nameOf).join(', ') })}
+            </span>
+          )}
+          {added.length > 0 && viaDeepl && info.estimate && (
+            <span className="block">
+              {t('languages.estimate', {
+                characters: (info.estimate.characters * added.length).toLocaleString(),
+              })}
+            </span>
+          )}
         </Notice>
       )}
       <ul className="muted small languages-notes">
-        <li>{t('languages.howAdd')}</li>
+        <li>{t(deepl ? 'languages.howAddDeepl' : 'languages.howAdd')}</li>
         <li>{t('languages.howLater')}</li>
-        <li>{t('languages.howCost')}</li>
+        <li>
+          {deepl && info.monthly
+            ? t('languages.howCostDeepl', {
+                left: Math.max(0, info.monthly.limit - info.monthly.used).toLocaleString(),
+              })
+            : t('languages.howCost')}
+        </li>
       </ul>
       {error && <Notice kind="error">{error}</Notice>}
       {!canChange && <Notice kind="info">{t('languages.ownersOnly')}</Notice>}

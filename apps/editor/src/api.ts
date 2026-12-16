@@ -22,6 +22,8 @@ export class ApiError extends Error {
         until: this.until ? new Date(this.until).toLocaleTimeString() : '',
         max:
           typeof max === 'number' ? (this.code === 'media_too_large' ? formatBytes(max) : max) : '',
+        needed: typeof this.data.needed === 'number' ? this.data.needed.toLocaleString() : '',
+        left: typeof this.data.left === 'number' ? this.data.left.toLocaleString() : '',
       });
       return msg === key ? t('apiError.unknown') : msg;
     } catch {

@@ -23,7 +23,7 @@ import type { AgentProvider, HistoryMessage } from './provider.js';
 import { ProviderError } from './provider.js';
 import type { PromptLibrary } from './prompts.js';
 import { languageRules } from './languages.js';
-import { runAgent, type RunOutcome } from './run.js';
+import { runAgent, type RunOutcome, type RunResult } from './run.js';
 import type { Activity } from './tools.js';
 import { approvedMedia, createMediaAccess } from './media.js';
 import { createPageFetcher, createWebAccess, type PageFetcher } from './web.js';
@@ -228,13 +228,19 @@ export class AgentService {
         kind: 'languages';
         prompt: string;
         display: string;
-        /** Called when the run ends; `commit` is null when nothing was saved. */
-        onDone?: (commit: string | null) => Promise<void>;
+        /**
+         * Called when the run ends; `commit` is null when nothing was saved,
+         * `completed` whether the run finished without error.
+         */
+        onDone?: (commit: string | null, completed: boolean) => Promise<void>;
+        /** Work done by the platform instead of the AI (no tokens are used). */
+        work?: ScriptedWork;
       };
     },
   ): Promise<{ ok: true; runId: string } | { ok: false; error: StartError }> {
     const { ctx, provider, prompts } = this.deps;
-    if (!provider) return { ok: false, error: { code: 'not_configured' } };
+    const work = input.task?.work;
+    if (!provider && !work) return { ok: false, error: { code: 'not_configured' } };
     const siteId = target.site.id;
 
     let prompt: string;
@@ -291,10 +297,13 @@ export class AgentService {
         return { ok: false, error: { code: 'rate_limited' } };
     }
 
-    const blocked = await aiBlockReason(ctx.db, ctx.config, siteId, {
-      superadmin: user.isSuperadmin,
-      now: ctx.now(),
-    });
+    // Platform work uses no AI tokens.
+    const blocked = work
+      ? null
+      : await aiBlockReason(ctx.db, ctx.config, siteId, {
+          superadmin: user.isSuperadmin,
+          now: ctx.now(),
+        });
     if (blocked) return { ok: false, error: { code: blocked } };
 
     if (this.manual.has(siteId)) return { ok: false, error: { code: 'busy', running: null } };
@@ -308,8 +317,8 @@ export class AgentService {
           kind,
           quickAction,
           prompt,
-          provider: provider.name,
-          model: provider.model,
+          provider: work ? work.engine : provider!.name,
+          model: work ? work.engine : provider!.model,
           startedAt: ctx.now(),
         })
         .returning({ id: aiRuns.id });
@@ -360,6 +369,7 @@ export class AgentService {
       kind,
       controller,
       onDone,
+      work,
     }).catch((err: unknown) => {
       ctx.log.error({ err, runId }, 'agent run crashed');
     });
@@ -512,6 +522,42 @@ export class AgentService {
       .join('\n');
   }
 
+  private async runWork(
+    work: ScriptedWork,
+    dir: string,
+    siteId: string,
+    runId: string,
+    signal: AbortSignal,
+  ): Promise<{ result: RunResult; characters: number }> {
+    const activities: Activity[] = [];
+    const result: RunResult = {
+      outcome: 'completed',
+      text: '',
+      activities,
+      usage: { inputTokens: 0, outputTokens: 0 },
+      steps: 0,
+      wrote: false,
+      model: work.engine,
+    };
+    let characters = 0;
+    try {
+      const r = await work.run({
+        signal,
+        activity: (a) => {
+          activities.push(a);
+          result.steps++;
+          this.deps.events.emit(siteId, { type: 'run.activity', runId, activity: a });
+        },
+      });
+      result.text = r.text;
+      characters = r.characters;
+    } catch (err) {
+      result.outcome = signal.aborted ? 'cancelled' : 'error';
+      result.error = err instanceof Error ? err : new Error(String(err));
+    }
+    return { result, characters };
+  }
+
   private async execute(args: {
     user: SessionUser;
     target: SiteForRun;
@@ -520,7 +566,8 @@ export class AgentService {
     display: string;
     kind: RunKind;
     controller: AbortController;
-    onDone?: (commit: string | null) => Promise<void>;
+    onDone?: (commit: string | null, completed: boolean) => Promise<void>;
+    work?: ScriptedWork;
   }): Promise<void> {
     const { ctx, provider, prompts, events } = this.deps;
     const { user, target, runId, controller } = args;
@@ -534,56 +581,66 @@ export class AgentService {
     );
     const started = Date.now();
 
-    let result;
+    let result: RunResult;
+    let characters = 0;
     try {
       // Never start from leftovers of an earlier crash.
       await discardChanges(dir);
-      result = await runAgent({
-        provider: provider!,
-        system: [prompts.system, this.siteContext(target)],
-        history: await this.history(siteId, runId),
-        prompt: args.prompt,
-        maxSteps: ctx.config.AI_MAX_STEPS * budget,
-        signal: controller.signal,
-        tools: {
-          root: dir,
-          limits: {
-            maxFileBytes: ctx.config.SITE_MAX_FILE_BYTES,
-            maxSiteBytes: ctx.config.SITE_MAX_BYTES,
-            maxFiles: ctx.config.SITE_MAX_FILES,
+      if (args.work) {
+        const r = await this.runWork(args.work, dir, siteId, runId, controller.signal);
+        result = r.result;
+        characters = r.characters;
+      } else
+        result = await runAgent({
+          provider: provider!,
+          system: [prompts.system, this.siteContext(target)],
+          history: await this.history(siteId, runId),
+          prompt: args.prompt,
+          maxSteps: ctx.config.AI_MAX_STEPS * budget,
+          signal: controller.signal,
+          tools: {
+            root: dir,
+            limits: {
+              maxFileBytes: ctx.config.SITE_MAX_FILE_BYTES,
+              maxSiteBytes: ctx.config.SITE_MAX_BYTES,
+              maxFiles: ctx.config.SITE_MAX_FILES,
+            },
+            media: createMediaAccess({ db: ctx.db, dataDir: ctx.config.DATA_DIR }, siteId),
+            // Only addresses from this run's own prompt (not the quick-action text).
+            web: ctx.config.AI_WEB_FETCH
+              ? createWebAccess({
+                  fetcher: this.fetchPage,
+                  prompt: args.kind === 'prompt' ? args.display : '',
+                  maxPerRun: WEB_READS_PER_RUN,
+                  allowRead: () => this.takeWebRead(user),
+                  signal: controller.signal,
+                })
+              : null,
+            site: {
+              name: target.site.name,
+              hostnames: target.hostname ? [target.hostname] : [],
+              profile: target.site.profile,
+              contentLanguage: target.site.contentLanguage,
+              extraLanguages: target.site.extraLanguages,
+              description: target.site.description,
+              palette: target.site.palette,
+            },
           },
-          media: createMediaAccess({ db: ctx.db, dataDir: ctx.config.DATA_DIR }, siteId),
-          // Only addresses from this run's own prompt (not the quick-action text).
-          web: ctx.config.AI_WEB_FETCH
-            ? createWebAccess({
-                fetcher: this.fetchPage,
-                prompt: args.kind === 'prompt' ? args.display : '',
-                maxPerRun: WEB_READS_PER_RUN,
-                allowRead: () => this.takeWebRead(user),
-                signal: controller.signal,
-              })
-            : null,
-          site: {
-            name: target.site.name,
-            hostnames: target.hostname ? [target.hostname] : [],
-            profile: target.site.profile,
-            contentLanguage: target.site.contentLanguage,
-            extraLanguages: target.site.extraLanguages,
-            description: target.site.description,
-            palette: target.site.palette,
-          },
-        },
-        onEvent: (e) =>
-          events.emit(
-            siteId,
-            e.type === 'text'
-              ? { type: 'run.text', runId, delta: e.delta }
-              : { type: 'run.activity', runId, activity: e.activity },
-          ),
-      });
+          onEvent: (e) =>
+            events.emit(
+              siteId,
+              e.type === 'text'
+                ? { type: 'run.text', runId, delta: e.delta }
+                : { type: 'run.activity', runId, activity: e.activity },
+            ),
+        });
     } finally {
       clearTimeout(timeout);
     }
+    const workMessage =
+      args.work && result.error && result.outcome === 'error'
+        ? `The translation failed: ${result.error.message} Nothing was changed.`
+        : null;
 
     // One version per completed run (AI-8); anything else is rolled back (AI-7).
     let commit: string | null = null;
@@ -614,7 +671,7 @@ export class AgentService {
         ? result.text.trim() || (commit ? 'Done.' : 'No changes were needed.')
         : outcome === 'cancelled' && reason === 'timeout'
           ? 'The request took too long and was stopped. Nothing was changed.'
-          : (providerMessage(result.error) ?? OUTCOME_TEXT[outcome]);
+          : (workMessage ?? providerMessage(result.error) ?? OUTCOME_TEXT[outcome]);
     if (result.error && outcome === 'error')
       ctx.log.warn({ err: result.error, runId }, 'agent run failed');
 
@@ -626,6 +683,7 @@ export class AgentService {
         model: result.model,
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
+        characters,
         toolLog: result.activities,
         commit,
         error:
@@ -635,22 +693,23 @@ export class AgentService {
         finishedAt: ctx.now(),
       })
       .where(eq(aiRuns.id, runId));
-    await args.onDone?.(commit).catch((err: unknown) => {
+    await args.onDone?.(commit, status === 'completed').catch((err: unknown) => {
       ctx.log.error({ err, runId }, 'run follow-up failed');
     });
-    await recordUsage(
-      { db: ctx.db, config: ctx.config, mailer: ctx.mailer, log: ctx.log, now: ctx.now() },
-      {
-        siteId,
-        userId: user.id,
-        runId,
-        kind: args.kind,
-        provider: provider!.name,
-        model: result.model,
-        inputTokens: result.usage.inputTokens,
-        outputTokens: result.usage.outputTokens,
-      },
-    );
+    if (!args.work)
+      await recordUsage(
+        { db: ctx.db, config: ctx.config, mailer: ctx.mailer, log: ctx.log, now: ctx.now() },
+        {
+          siteId,
+          userId: user.id,
+          runId,
+          kind: args.kind,
+          provider: provider!.name,
+          model: result.model,
+          inputTokens: result.usage.inputTokens,
+          outputTokens: result.usage.outputTokens,
+        },
+      );
     const changed = commit ? ((await listVersions(dir, 1))[0]?.files ?? []) : [];
     const [msg] = await ctx.db
       .insert(chatMessages)
@@ -675,6 +734,16 @@ export class AgentService {
     events.emit(siteId, { type: 'chat.message', message: toDto(msg!, null) });
     events.emit(siteId, { type: 'run.finished', runId, status, outcome, commit });
   }
+}
+
+/** Work the platform does itself in a run (translating with DeepL, language folders). */
+export interface ScriptedWork {
+  /** Shown as the run's provider and model (`deepl`, `platform`). */
+  engine: string;
+  run(io: {
+    signal: AbortSignal;
+    activity: (a: Activity) => void;
+  }): Promise<{ text: string; characters: number }>;
 }
 
 function toDto(m: typeof chatMessages.$inferSelect, username: string | null): ChatMessageDto {

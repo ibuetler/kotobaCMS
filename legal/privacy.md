@@ -28,6 +28,13 @@ provider's data processing terms and the Swiss-US Data Privacy Framework, and th
 the provider does not use API data for training.]] Do not include sensitive personal
 data in prompts.
 
+## Translation
+
+When a site owner adds a further language, the texts of the site's pages are sent to
+[[DeepL SE, Germany]] for translation. [[Describe the safeguards, e.g. DeepL's data
+processing terms for the API and that texts are deleted after translation and not
+used for training.]]
+
 ## Email
 
 We send account and service emails (verification, password reset, publishing

@@ -14,7 +14,7 @@ import {
   type Database,
 } from '@kotoba/core';
 import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
-import { FakeProvider, type FakeStep } from '@kotoba/agent';
+import { FakeProvider, type FakeStep, type Translator } from '@kotoba/agent';
 import { buildServer } from '../server.js';
 import { APP, Client, flush } from '../__fixtures__/client.js';
 
@@ -27,6 +27,23 @@ describe.skipIf(!url)('AI API (integration)', () => {
   let dataDir: string;
   let script: (p: string) => FakeStep[];
   let provider: FakeProvider;
+  /** DeepL stand-in, off unless a test turns it on. */
+  let deeplOn: boolean;
+  const translator: Translator = {
+    name: 'deepl',
+    supports: (c) => deeplOn && c !== 'rm',
+    async translate(texts, o) {
+      return {
+        texts: texts.map((t) =>
+          o.html ? t.replace(/>([^<]*\p{L}[^<]*)</gu, `>[${o.target}]$1<`) : `[${o.target}] ${t}`,
+        ),
+        characters: texts.join('').length,
+      };
+    },
+    async usage() {
+      return null;
+    },
+  };
 
   beforeAll(async () => {
     database = await createTestDatabase(url!);
@@ -43,7 +60,9 @@ describe.skipIf(!url)('AI API (integration)', () => {
     dataDir = await mkdtemp(path.join(tmpdir(), 'kotoba-api-ai-'));
     mailer = new MemoryMailer();
     script = () => [{ text: 'ok' }];
+    deeplOn = false;
     app = await buildServer({
+      translator,
       config: loadConfig({
         BASE_DOMAIN: 'kotobacms.test',
         DATABASE_URL: 'postgres://u:p@localhost/db',
@@ -172,11 +191,15 @@ describe.skipIf(!url)('AI API (integration)', () => {
     expect(context).toContain('This site is multilingual');
     expect(context).toContain('EN | DE | FR');
 
-    // Removing one language; unchanged input starts nothing.
+    // Removing one language needs no AI; unchanged input starts nothing.
+    const asked = prompts.length;
     const removed = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de'] });
     expect(removed.statusCode).toBe(202);
     await app.agent.settle(id);
-    expect(prompts.at(-1)).toContain('Remove the French (fr) version');
+    expect(prompts).toHaveLength(asked);
+    expect((await c.get(`/api/sites/${id}/chat`)).json().messages.at(-1).content).toContain(
+      'Removed French',
+    );
     const same = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de'] });
     expect(same.json()).toEqual({ languages: ['de'], runId: null });
     expect((await c.post(`/api/sites/${id}/languages/check`, {})).statusCode).toBe(202);
@@ -188,6 +211,77 @@ describe.skipIf(!url)('AI API (integration)', () => {
     expect((await bob.req('PUT', `/api/sites/${id}/languages`, { languages: [] })).statusCode).toBe(
       404,
     );
+  });
+
+  it('translates with DeepL without the AI and within the monthly characters', async () => {
+    const { c, id } = await withSite();
+    deeplOn = true;
+    const info = (await c.get(`/api/sites/${id}/languages`)).json();
+    expect(info).toMatchObject({ engine: 'deepl', monthly: { used: 0, limit: 500_000 } });
+    expect(info.deeplLanguages).not.toContain('rm');
+    expect(info.estimate.pages).toBeGreaterThan(3);
+
+    const res = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de'] });
+    expect(res.statusCode).toBe(202);
+    await app.agent.settle(id);
+    expect(provider.calls).toHaveLength(0);
+    const dir = siteRepoDir(dataDir, id);
+    const de = await readFile(path.join(dir, 'de/index.html'), 'utf8');
+    expect(de).toContain('<html lang="de">');
+    expect(de).toContain('[de]');
+    expect(de).toContain('href="../assets/theme.css"');
+    expect(de).toContain('data-kotoba="languages"');
+    expect(await readFile(path.join(dir, 'index.html'), 'utf8')).toContain(
+      'href="de/index.html" lang="de"',
+    );
+    const chat = (await c.get(`/api/sites/${id}/chat`)).json();
+    expect(chat.messages.at(-1).content).toMatch(/Translated \d+ pages into German with DeepL/);
+    expect(chat.tokens.used).toBe(0);
+    const [run] = await database.db.select().from(schema.aiRuns);
+    expect(run).toMatchObject({ provider: 'deepl', status: 'completed', inputTokens: 0 });
+    expect(run!.characters).toBeGreaterThan(0);
+    expect((await c.get(`/api/sites/${id}/versions`)).json().versions[0].kind).toBe('languages');
+
+    // Over this month's characters: refused before anything starts.
+    const config = loadConfig({
+      BASE_DOMAIN: 'kotobacms.test',
+      DATABASE_URL: 'postgres://u:p@localhost/db',
+      SESSION_SECRET: 's'.repeat(32),
+      PREVIEW_TOKEN_SECRET: 'p'.repeat(32),
+      DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
+    });
+    await saveSettings(database.db, config, {
+      'translation.monthlyCharacters': run!.characters + 10,
+    });
+    const over = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de', 'fr'] });
+    expect(over.statusCode).toBe(409);
+    expect(over.json()).toMatchObject({ error: 'translation_limit', left: 10 });
+    expect((await c.get(`/api/sites/${id}`)).json().site.extraLanguages).toEqual(['de']);
+
+    // A language DeepL does not offer goes to the AI.
+    script = () => [{ text: 'Done.' }];
+    await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de', 'rm'] });
+    await app.agent.settle(id);
+    expect(provider.calls).toHaveLength(1);
+
+    // Removing every language takes the switcher out again.
+    await c.req('PUT', `/api/sites/${id}/languages`, { languages: [] });
+    await app.agent.settle(id);
+    expect(await readFile(path.join(dir, 'index.html'), 'utf8')).not.toContain('kotoba-languages');
+  });
+
+  it('removes a language without the AI, also when no file changes', async () => {
+    const { c, id } = await withSite();
+    await database.db
+      .update(schema.sites)
+      .set({ extraLanguages: ['de'] })
+      .where(eq(schema.sites.id, id));
+    expect((await c.req('PUT', `/api/sites/${id}/languages`, { languages: [] })).statusCode).toBe(
+      202,
+    );
+    await app.agent.settle(id);
+    expect(provider.calls).toHaveLength(0);
+    expect((await c.get(`/api/sites/${id}`)).json().site.extraLanguages).toEqual([]);
   });
 
   it('puts the languages back when the translation run saves nothing', async () => {

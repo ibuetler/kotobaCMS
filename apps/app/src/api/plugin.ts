@@ -26,7 +26,7 @@ import { adminRoutes } from './admin.js';
 import { requestRoutes } from './requests.js';
 import { adminPublishingRoutes } from './admin-publishing.js';
 import { publishingRoutes } from './publishing.js';
-import type { AgentService, SiteEvents } from '@kotoba/agent';
+import type { AgentService, SiteEvents, Translator } from '@kotoba/agent';
 import type { JobQueue } from '@kotoba/core';
 
 interface Opts {
@@ -35,6 +35,7 @@ interface Opts {
   agent: AgentService;
   events: SiteEvents;
   jobs: JobQueue;
+  translator: Translator | null;
   constraints: NonNullable<RouteShorthandOptions['constraints']>;
 }
 
@@ -57,7 +58,7 @@ export async function userSummary(ctx: AuthContext, user: SessionUser) {
 /** JSON API on app.BASE_DOMAIN under /api. */
 export const apiPlugin: FastifyPluginAsync<Opts> = async (
   app,
-  { ctx, catalog, agent, events, jobs, constraints },
+  { ctx, catalog, agent, events, jobs, translator, constraints },
 ) => {
   // Every route in this plugin is bound to the app host.
   app.addHook('onRoute', (route) => {
@@ -112,7 +113,7 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(authRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
   await app.register(siteRoutes, { ctx, catalog });
-  await app.register(aiRoutes, { ctx, agent, events });
+  await app.register(aiRoutes, { ctx, agent, events, translator });
   await app.register(mediaRoutes, { ctx, jobs, events });
   await app.register(adminRoutes, { ctx, agent });
   await app.register(adminConsoleRoutes, { ctx });

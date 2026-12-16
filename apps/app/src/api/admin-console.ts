@@ -13,6 +13,8 @@ import {
   siteQuota,
   type AuthContext,
   type SettingKey,
+  type Settings,
+  translationUsage,
 } from '@kotoba/core';
 import { ApiError, meta, parseBody, requireSuperadmin } from './http.js';
 
@@ -70,6 +72,12 @@ export const adminConsoleRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = asyn
     if (!site || site.status === 'deleted') throw new ApiError(404, 'not_found');
     return site;
   };
+
+  /** DeepL use this month, for the settings page. */
+  const translationInfo = async (settings: Settings) => ({
+    deepl: Boolean(ctx.config.DEEPL_API_KEY),
+    ...(await translationUsage(ctx.db, settings, ctx.now())),
+  });
 
   // ---- Overview (ADM-1) --------------------------------------------------------------
 
@@ -373,13 +381,15 @@ export const adminConsoleRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = asyn
 
   app.get('/api/admin/settings', async (req) => {
     await requireSuperadmin(ctx, req);
-    return { settings: await loadSettings(ctx.db, ctx.config) };
+    const settings = await loadSettings(ctx.db, ctx.config);
+    return { settings, translation: await translationInfo(settings) };
   });
 
   app.put('/api/admin/settings', async (req) => {
     const { user } = await requireSuperadmin(ctx, req);
     const changes = parseBody(settingsSchema, req.body) as Partial<Record<SettingKey, unknown>>;
     const settings = await saveSettings(ctx.db, ctx.config, changes, ctx.now());
+    const translation = await translationInfo(settings);
     await audit(ctx.db, {
       action: 'settings.update',
       actorUserId: user.id,
@@ -387,6 +397,6 @@ export const adminConsoleRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = asyn
       ip: meta(req).ip,
       details: { keys: Object.keys(changes) },
     });
-    return { settings };
+    return { settings, translation };
   });
 };

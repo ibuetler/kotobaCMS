@@ -78,6 +78,13 @@
       "when": 1797417369424,
       "tag": "0010_site_languages",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797418809905,
+      "tag": "0011_deepl_characters",
+      "breakpoints": true
     }
   ]
 }
