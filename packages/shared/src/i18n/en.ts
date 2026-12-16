@@ -99,6 +99,10 @@ export const en = {
   'requests.save': 'Save',
   'requests.savedNamed':
     'Saved “{title}”. The member gets an email if the status or reply changed.',
+  'requests.deletedNamed': 'Deleted “{title}”.',
+  'requests.delete': 'Delete request',
+  'requests.deleteConfirm':
+    'Delete “{title}” and its images for good? The member is not notified. This cannot be undone.',
   'requests.openSite': 'Open site',
   'requests.all': 'All',
   'requests.filter': 'Filter by title, text, member or site',

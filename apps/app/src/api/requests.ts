@@ -314,6 +314,27 @@ export const requestRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = async (ap
     const images = await imagesOf([row!.id]);
     return { request: memberView(row!, null, images.get(row!.id) ?? []) };
   });
+
+  // Removes a request for good, with its images (spam, tests, duplicates). No email.
+  app.delete<{ Params: { id: string } }>('/api/admin/requests/:id', async (req) => {
+    const { user } = await requireSuperadmin(ctx, req);
+    if (!MEDIA_ID_RE.test(req.params.id)) throw new ApiError(404, 'not_found');
+    const [row] = await ctx.db
+      .delete(featureRequests)
+      .where(eq(featureRequests.id, req.params.id))
+      .returning({ id: featureRequests.id, title: featureRequests.title });
+    if (!row) throw new ApiError(404, 'not_found');
+    await rm(imagesDir(row.id), { recursive: true, force: true });
+    await audit(ctx.db, {
+      action: 'feature_request.delete',
+      actorUserId: user.id,
+      targetType: 'feature_request',
+      targetId: row.id,
+      ip: meta(req).ip,
+      details: { title: row.title },
+    });
+    return { ok: true };
+  });
 };
 
 function memberView(

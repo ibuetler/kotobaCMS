@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -174,6 +174,16 @@ describe.skipIf(!url)('feature requests (integration)', () => {
     const missing = await alice.form('/api/requests', { title: 'No body' }, [image(png)]);
     expect(missing.statusCode).toBe(400);
     expect((await alice.get('/api/requests')).json().requests).toHaveLength(1);
+
+    // Superadmins delete a request for good, images included; members cannot.
+    const target = `/api/admin/requests/${request.id}`;
+    expect((await alice.req('DELETE', target)).statusCode).toBe(403);
+    expect((await root.req('DELETE', target)).statusCode).toBe(200);
+    expect((await root.req('DELETE', target)).statusCode).toBe(404);
+    expect((await root.get(target)).statusCode).toBe(404);
+    expect((await alice.get('/api/requests')).json().requests).toHaveLength(0);
+    expect((await alice.get(request.images[0])).statusCode).toBe(404);
+    await expect(readdir(path.join(dataDir, 'requests', request.id))).rejects.toThrow();
   });
 
   it('keeps requests private and ignores sites the member cannot open', async () => {

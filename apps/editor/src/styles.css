@@ -1510,8 +1510,99 @@ h2 {
 .request-admin h3 {
   margin: 0;
 }
-.request-admin .btn {
-  justify-self: start;
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+/* The status menu of a feature request: a styled listbox in place of a native select. */
+.status-picker {
+  position: relative;
+}
+.status-picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.status-picker-button:hover,
+.status-picker-button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.status-picker-button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.status-picker-button .chevron {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.status-picker-button[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+.status-picker-list {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 40;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 18px 50px #00000040;
+}
+.status-picker-list:focus {
+  outline: none;
+}
+.status-picker-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.7rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.status-picker-list li.active {
+  background: var(--soft);
+}
+.status-picker-list .check {
+  color: var(--accent);
+  font-weight: 700;
+}
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.status-dot::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.status-dot.request-open::before {
+  background: var(--violet);
+}
+.status-dot.request-planned::before {
+  background: var(--warn);
+}
+.status-dot.request-done::before {
+  background: var(--success);
+}
+.status-dot.request-declined::before {
+  background: var(--danger);
 }
 
 /* Superadmin list and detail of feature requests. */
