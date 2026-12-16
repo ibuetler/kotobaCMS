@@ -29,6 +29,8 @@ export interface SiteInfo {
   palette: unknown;
   /** Today's date (YYYY-MM-DD, UTC), e.g. for expiry dates. */
   today?: string;
+  /** The domain of the kotobaCMS service hosting the site, e.g. for a privacy policy. */
+  platform?: string;
 }
 
 /** One line of the activity log shown in the chat (ED-4). */
@@ -313,7 +315,7 @@ export const TOOLS = [
     spec: {
       name: 'get_site_info',
       description:
-        "Site name, hostnames, starter profile, color palette, content languages and today's date.",
+        "Site name, hostnames, the hosting platform's domain, starter profile, color palette, content languages and today's date.",
       inputSchema: obj({}, []),
     },
     schema: z.object({}),

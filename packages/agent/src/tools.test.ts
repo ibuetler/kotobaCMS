@@ -64,6 +64,7 @@ beforeEach(async () => {
       description: null,
       palette: {},
       today: '2026-12-16',
+      platform: 'kotobacms.test',
     },
     media: fakeMedia,
     web: null,
@@ -127,9 +128,10 @@ describe('agent tools stay inside the workspace', () => {
     expect((await run('write_file', { path: '.git/x.txt', content: 'x' })).isError).toBe(true);
   });
 
-  it("tells the AI the site settings and today's date", async () => {
+  it("tells the AI the site settings, the platform and today's date", async () => {
     const out = await run('get_site_info', {});
     expect(out.content).toContain('"today": "2026-12-16"');
+    expect(out.content).toContain('"platform": "kotobacms.test"');
   });
 
   it('reads and edits files', async () => {

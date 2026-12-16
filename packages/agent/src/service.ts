@@ -625,6 +625,7 @@ export class AgentService {
               description: target.site.description,
               palette: target.site.palette,
               today: ctx.now().toISOString().slice(0, 10),
+              platform: ctx.config.BASE_DOMAIN,
             },
           },
           onEvent: (e) =>

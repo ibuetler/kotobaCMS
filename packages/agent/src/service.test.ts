@@ -52,8 +52,13 @@ describe('prompt library', () => {
       'favicon',
       'sitemap',
       'security',
+      'imprint',
+      'privacy',
     ]);
     expect(prompts.quickAction('security')?.prompt).toContain('.well-known/security.txt');
+    expect(prompts.quickAction('security')?.prompt).toContain('footer');
+    expect(prompts.quickAction('imprint')?.title).toBe('Legal notice (Impressum)');
+    expect(prompts.quickAction('privacy')?.prompt).toContain('<platform>');
     expect(prompts.quickAction('seo')?.title).toBe('Optimize SEO');
     // Every button explains itself on hover.
     for (const q of prompts.quickActions) expect(q.description.length).toBeGreaterThan(20);
