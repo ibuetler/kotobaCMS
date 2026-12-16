@@ -1,0 +1,1 @@
+ALTER TABLE "sites" ADD COLUMN "deleted_from" "site_status";

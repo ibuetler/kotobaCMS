@@ -249,6 +249,8 @@ export const sites = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /** The status to return to when a suspension is lifted (MOD-5). */
     suspendedFrom: siteStatus('suspended_from'),
+    /** The status to restore a deleted site to (DEL-1). */
+    deletedFrom: siteStatus('deleted_from'),
     /** When the superadmin approved the first publish (PUB-3); null = never approved. */
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     /** Under re-review: publishes wait for approval again (PUB-4). */

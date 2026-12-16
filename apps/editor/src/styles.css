@@ -2170,3 +2170,32 @@ a.stat:hover {
 .design-panel .swatches {
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
 }
+/* Deleting a site (Publish tab) and the dashboard's recently deleted sites. */
+.delete-site {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+.delete-site h3 {
+  margin: 0;
+  color: var(--danger);
+}
+.deleted-sites {
+  margin-top: 2rem;
+}
+.deleted-sites ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deleted-sites li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+}
+.deleted-sites .block {
+  display: block;
+}

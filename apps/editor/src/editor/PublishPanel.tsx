@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { t, type MessageKey } from '@kotoba/shared';
 import { api, type Publishing } from '../api';
 import { Notice, errorText, formatDate } from '../ui';
@@ -54,10 +54,13 @@ export function PublishPanel({
   siteId,
   canPublish,
   hook,
+  children,
 }: {
   siteId: string;
   canPublish: boolean;
   hook: PublishingHook;
+  /** Shown below the publishing history (deleting the site). */
+  children?: ReactNode;
 }) {
   const { publishing: p, setPublishing, error: loadError } = hook;
   const [busy, setBusy] = useState(false);
@@ -212,6 +215,7 @@ export function PublishPanel({
           </ul>
         </section>
       )}
+      {children}
     </div>
   );
 }

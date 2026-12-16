@@ -14,6 +14,8 @@ export const JOBS = {
   thumbnail: 'thumbnail',
   /** Every few minutes: DNS queue, route sync and certificate sweep: `{}`. */
   publishingTick: 'publishing-tick',
+  /** Daily: remove sites deleted longer ago than the restore period (DEL-1): `{}`. */
+  sitePurge: 'site-purge',
 } as const;
 
 export interface JobOptions {

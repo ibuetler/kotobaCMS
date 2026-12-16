@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   loadConfig,
   MemoryMailer,
+  purgeDeletedSites,
   siteRepoDir,
   verifyPreviewToken,
   type Database,
@@ -183,5 +184,53 @@ describe.skipIf(!url)('sites API (integration)', () => {
     expect((await bob.get(`/api/sites/${id}/thumbnail.svg`)).statusCode).toBe(404);
     expect((await bob.post(`/api/sites/${id}/preview-token`)).statusCode).toBe(404);
     expect((await bob.get('/api/sites')).json().sites).toEqual([]);
+  });
+
+  it('deletes a site, restores it within 30 days and removes it after', async () => {
+    const alice = await user('alice');
+    const id = (await alice.post('/api/sites', site)).json().site.id as string;
+    const bob = await user('bob');
+    const confirm = { confirm: 'alice.kotobacms.test' };
+    expect((await bob.req('DELETE', `/api/sites/${id}`, confirm)).statusCode).toBe(404);
+    expect((await alice.req('DELETE', `/api/sites/${id}`, { confirm: 'alice' })).json()).toEqual({
+      error: 'site_delete_confirm',
+      field: 'confirm',
+    });
+
+    expect((await alice.req('DELETE', `/api/sites/${id}`, confirm)).statusCode).toBe(200);
+    expect((await alice.get(`/api/sites/${id}`)).statusCode).toBe(404);
+    expect((await alice.get('/api/sites')).json().sites).toEqual([]);
+    expect((await alice.get('/api/sites/deleted')).json().sites).toEqual([
+      {
+        id,
+        name: 'Alice writes',
+        hostname: 'alice.kotobacms.test',
+        deletedAt: clock.toISOString(),
+        purgeAt: '2027-01-13T12:00:00.000Z',
+      },
+    ]);
+    expect((await bob.get('/api/sites/deleted')).json().sites).toEqual([]);
+    // The address stays reserved while the site can come back.
+    expect((await alice.get('/api/sites/label-check?label=alice')).json().available).toBe(false);
+
+    expect((await bob.post(`/api/sites/${id}/restore`)).statusCode).toBe(404);
+    expect((await alice.post(`/api/sites/${id}/restore`)).statusCode).toBe(200);
+    expect((await alice.get(`/api/sites/${id}`)).json().site.status).toBe('draft');
+    expect((await alice.get('/api/sites/deleted')).json().sites).toEqual([]);
+
+    await alice.req('DELETE', `/api/sites/${id}`, confirm);
+    const deps = (days: number) => ({
+      db: database.db,
+      config: { DATA_DIR: dataDir },
+      now: () => new Date(clock.getTime() + days * 24 * 60 * 60 * 1000),
+    });
+    expect(await purgeDeletedSites(deps(29))).toEqual([]);
+    expect(existsSync(siteRepoDir(dataDir, id))).toBe(true);
+    expect(await purgeDeletedSites(deps(31))).toEqual([id]);
+    expect(existsSync(siteRepoDir(dataDir, id))).toBe(false);
+    expect((await alice.post(`/api/sites/${id}/restore`)).statusCode).toBe(404);
+    expect((await alice.get('/api/sites/label-check?label=alice')).json()).toEqual({
+      available: true,
+    });
   });
 });

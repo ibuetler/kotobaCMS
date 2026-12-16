@@ -5,6 +5,7 @@ import {
   CERT_MAX_ATTEMPTS,
   hostnamesNeedingCertCheck,
   JOBS,
+  purgeDeletedSites,
   runCertCheck,
   runDnsChecks,
   schema,
@@ -129,6 +130,13 @@ export async function registerPublishingJobs(opts: {
     }
   });
   await boss.schedule(JOBS.publishingTick, '*/5 * * * *', {});
+
+  // Deleted sites past their 30 days are removed for good, files and all.
+  await boss.work(JOBS.sitePurge, { batchSize: 1 }, async () => {
+    const removed = await purgeDeletedSites(deps);
+    if (removed.length) log('info', 'deleted sites removed', { sites: removed });
+  });
+  await boss.schedule(JOBS.sitePurge, '17 3 * * *', {});
 
   await boss.work<{ siteId?: unknown }>(JOBS.thumbnail, { batchSize: 1 }, async ([job]) => {
     const siteId = job?.data?.siteId;

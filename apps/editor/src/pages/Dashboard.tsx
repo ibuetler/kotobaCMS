@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { t, type MessageKey } from '@kotoba/shared';
 import { api, type AdminSiteSummary, type SiteSummary } from '../api';
 import { useSession } from '../session';
-import { Button, Notice, errorText } from '../ui';
+import { Button, Notice, errorText, formatDate } from '../ui';
 
 function SiteTile({ site, owner }: { site: SiteSummary; owner?: string }) {
   return (
@@ -26,6 +26,75 @@ function SiteTile({ site, owner }: { site: SiteSummary; owner?: string }) {
         </span>
       </Link>
     </li>
+  );
+}
+
+interface DeletedSite {
+  id: string;
+  name: string;
+  hostname: string | null;
+  deletedAt: string;
+  purgeAt: string;
+}
+
+/** Sites the owner deleted in the last 30 days, with a way back (DEL-1). */
+function RecentlyDeleted({ onRestored }: { onRestored: () => void }) {
+  const [sites, setSites] = useState<DeletedSite[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () =>
+    api<{ sites: DeletedSite[] }>('/api/sites/deleted')
+      .then((d) => setSites(d.sites))
+      .catch(() => setSites([]));
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function restore(id: string) {
+    setBusy(id);
+    setError(null);
+    try {
+      await api(`/api/sites/${encodeURIComponent(id)}/restore`, {});
+      await load();
+      onRestored();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!sites?.length) return null;
+  return (
+    <section className="deleted-sites">
+      <h2>{t('dashboard.deleted')}</h2>
+      <p className="muted small">{t('dashboard.deletedHint')}</p>
+      {error && <Notice kind="error">{error}</Notice>}
+      <ul>
+        {sites.map((s) => (
+          <li key={s.id} className="card">
+            <span>
+              <strong>{s.name}</strong>
+              {s.hostname && <small className="muted"> · {s.hostname}</small>}
+              <small className="muted block">
+                {t('dashboard.deletedOn', {
+                  date: formatDate(s.deletedAt),
+                  purge: formatDate(s.purgeAt),
+                })}
+              </small>
+            </span>
+            <Button
+              busy={busy === s.id}
+              disabled={busy !== null}
+              onClick={() => void restore(s.id)}
+            >
+              {t('dashboard.restore')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -95,6 +164,8 @@ export function Dashboard() {
   const [resent, setResent] = useState<string | null>(null);
   const [data, setData] = useState<{ sites: SiteSummary[]; limit: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const deleted = (useLocation().state as { deletedSite?: string } | null)?.deletedSite;
 
   useEffect(() => {
     let active = true;
@@ -104,7 +175,7 @@ export function Dashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reload]);
 
   if (!user) return null;
   const atLimit = data?.limit != null && data.sites.length >= data.limit;
@@ -137,6 +208,7 @@ export function Dashboard() {
           )}
         </Notice>
       )}
+      {deleted && <Notice kind="success">{t('dashboard.deletedNotice', { name: deleted })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {!data && !error && <p className="muted">{t('common.loading')}</p>}
       {data && data.sites.length === 0 && <p className="muted">{t('dashboard.empty')}</p>}
@@ -154,6 +226,7 @@ export function Dashboard() {
             : t('dashboard.limit', { limit: data.limit })}
         </p>
       )}
+      <RecentlyDeleted onRestored={() => setReload((n) => n + 1)} />
       {user.isSuperadmin && data && <AllSites own={data.sites} />}
     </div>
   );

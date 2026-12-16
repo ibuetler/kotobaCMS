@@ -20,6 +20,7 @@ import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
 import { PublishPanel, publishLabel, usePublishing } from '../editor/PublishPanel';
 import { TemplatePanel } from '../editor/TemplatePanel';
+import { DeleteSite } from '../editor/DeleteSite';
 import { DesignPanel } from '../editor/DesignPanel';
 import { LanguagesPanel } from '../editor/LanguagesPanel';
 
@@ -451,7 +452,9 @@ export function EditorShell() {
           </div>
         ) : (
           <div className="chat-body" hidden={panel !== 'publish'}>
-            <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing} />
+            <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing}>
+              {site.role !== 'editor' && <DeleteSite site={site} />}
+            </PublishPanel>
           </div>
         )}
       </aside>

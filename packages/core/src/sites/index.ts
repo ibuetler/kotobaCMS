@@ -5,3 +5,4 @@ export * from './profiles.js';
 export * from './service.js';
 export * from './workspace.js';
 export * from './history.js';
+export * from './deletion.js';
