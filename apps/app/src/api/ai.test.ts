@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,6 +15,7 @@ import {
 } from '@kotoba/core';
 import { createTestDatabase, truncateAll } from '@kotoba/core/testing';
 import { FakeProvider, type FakeStep, type Translator } from '@kotoba/agent';
+import { derivePalette, themeCss } from '@kotoba/shared';
 import { buildServer } from '../server.js';
 import { APP, Client, flush } from '../__fixtures__/client.js';
 
@@ -268,6 +269,45 @@ describe.skipIf(!url)('AI API (integration)', () => {
     await c.req('PUT', `/api/sites/${id}/languages`, { languages: [] });
     await app.agent.settle(id);
     expect(await readFile(path.join(dir, 'index.html'), 'utf8')).not.toContain('kotoba-languages');
+  });
+
+  it('changes the colors without the AI, as one undoable version', async () => {
+    const { c, id } = await withSite();
+    const theme = path.join(siteRepoDir(dataDir, id), 'assets', 'theme.css');
+    expect((await c.get(`/api/sites/${id}/design`)).json()).toEqual({ customized: false });
+    expect(
+      (await c.req('PUT', `/api/sites/${id}/design`, { palette: { presetId: 'nope' } })).statusCode,
+    ).toBe(400);
+    expect(
+      (await c.req('PUT', `/api/sites/${id}/design`, { palette: { primary: 'red' } })).statusCode,
+    ).toBe(400);
+
+    const res = await c.req('PUT', `/api/sites/${id}/design`, { palette: { primary: '#AA3300' } });
+    expect(res.statusCode).toBe(202);
+    await app.agent.settle(id);
+    expect(provider.calls).toHaveLength(0);
+    const site = (await c.get(`/api/sites/${id}`)).json().site;
+    expect(site.palette).toEqual({ presetId: null, ...derivePalette('#aa3300') });
+    expect(await readFile(theme, 'utf8')).toBe(themeCss(derivePalette('#aa3300')));
+    const [version] = (await c.get(`/api/sites/${id}/versions`)).json().versions;
+    expect(version).toMatchObject({
+      summary: 'Change the colors: custom ' + site.palette.light.primary,
+      kind: 'design',
+    });
+    const chat = (await c.get(`/api/sites/${id}/chat`)).json().messages;
+    expect(chat.at(-1).content).toMatch(/^Changed the colors/);
+
+    // Hand edits to theme.css are reported, so the editor can warn before replacing them.
+    await writeFile(theme, ':root { --color-primary: hotpink; }');
+    expect((await c.get(`/api/sites/${id}/design`)).json()).toEqual({ customized: true });
+    await c.req('PUT', `/api/sites/${id}/design`, { palette: { presetId: 'ocean' } });
+    await app.agent.settle(id);
+    expect((await c.get(`/api/sites/${id}`)).json().site.palette.presetId).toBe('ocean');
+    expect((await c.get(`/api/sites/${id}/design`)).json()).toEqual({ customized: false });
+
+    // Only for the site's members.
+    const bob = await member('bob');
+    expect((await bob.get(`/api/sites/${id}/design`)).statusCode).toBe(404);
   });
 
   it('removes a language without the AI, also when no file changes', async () => {

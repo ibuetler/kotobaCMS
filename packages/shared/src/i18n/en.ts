@@ -288,6 +288,18 @@ export const en = {
   'editor.tool.translate_page': 'Translated {path} ({to})',
   'editor.tool.update_languages': 'Updated the language links ({path} files)',
   'editor.history': 'History',
+  'design.tab': 'Design',
+  'design.title': 'Colors',
+  'design.apply': 'Apply colors',
+  'design.reset': 'Back to the current colors',
+  'design.how':
+    'Applying writes assets/theme.css again from these colors, as one step in the history you can undo. It uses no AI tokens. Publish to make the colors live.',
+  'design.layout':
+    'To change the layout, fonts or anything else about the look, ask the AI in the chat, for example “Make the header darker”.',
+  'design.customized':
+    'assets/theme.css was edited after the site was created. Applying colors replaces those edits.',
+  'design.customizedConfirm':
+    'assets/theme.css was edited after the site was created. Replace it with the new colors? You can undo this in the history.',
   'languages.tab': 'Languages',
   'languages.title': 'Languages',
   'languages.main': 'Main language: {language}. Its pages are in the site root.',
@@ -338,6 +350,7 @@ export const en = {
   'editor.history.kind.restore': 'Restore',
   'editor.history.kind.quick_action': 'Quick action',
   'editor.history.kind.languages': 'Languages',
+  'editor.history.kind.design': 'Colors',
   'editor.history.empty': 'No versions yet.',
   'editor.offline': 'Reconnecting…',
   'editor.tool.list_media': 'Looked at the media library',

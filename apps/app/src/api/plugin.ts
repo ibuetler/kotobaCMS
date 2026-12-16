@@ -113,7 +113,7 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(authRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
   await app.register(siteRoutes, { ctx, catalog });
-  await app.register(aiRoutes, { ctx, agent, events, translator });
+  await app.register(aiRoutes, { ctx, agent, events, translator, catalog });
   await app.register(mediaRoutes, { ctx, jobs, events });
   await app.register(adminRoutes, { ctx, agent });
   await app.register(adminConsoleRoutes, { ctx });

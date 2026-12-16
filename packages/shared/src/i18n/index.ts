@@ -11,7 +11,8 @@ export function t(
   params: Record<string, string | number> = {},
   locale: Locale = 'en',
 ): string {
-  const template: string = catalogs[locale][key];
+  // A key built at runtime may be missing: show the key rather than break the page.
+  const template: string = catalogs[locale][key] ?? key;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
   );

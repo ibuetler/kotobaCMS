@@ -20,6 +20,7 @@ import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
 import { PublishPanel, publishLabel, usePublishing } from '../editor/PublishPanel';
 import { TemplatePanel } from '../editor/TemplatePanel';
+import { DesignPanel } from '../editor/DesignPanel';
 import { LanguagesPanel } from '../editor/LanguagesPanel';
 
 const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
@@ -58,7 +59,7 @@ export function EditorShell() {
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [chatWidth, setChatWidth] = useState(initialChatWidth);
   const [dragging, setDragging] = useState(false);
-  type Panel = 'chat' | 'media' | 'history' | 'languages' | 'publish' | 'template';
+  type Panel = 'chat' | 'media' | 'history' | 'design' | 'languages' | 'publish' | 'template';
   const [panel, setPanel] = useState<Panel>('chat');
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
@@ -242,7 +243,7 @@ export function EditorShell() {
   const template = site.template;
   const tabs = template
     ? (['chat', 'history', 'template'] as const)
-    : (['chat', 'media', 'history', 'languages', 'publish'] as const);
+    : (['chat', 'media', 'history', 'design', 'languages', 'publish'] as const);
 
   return (
     <main
@@ -389,9 +390,11 @@ export function EditorShell() {
                     ? t('editor.history')
                     : p === 'template'
                       ? t('editor.template.tab')
-                      : p === 'languages'
-                        ? t('languages.tab')
-                        : t('publish.tab')}
+                      : p === 'design'
+                        ? t('design.tab')
+                        : p === 'languages'
+                          ? t('languages.tab')
+                          : t('publish.tab')}
             </button>
           ))}
           {!connected && <small className="muted offline">{t('editor.offline')}</small>}
@@ -418,6 +421,11 @@ export function EditorShell() {
         <div className="chat-body" hidden={panel !== 'history'}>
           <HistoryPanel siteId={site.id} subscribe={subscribe} />
         </div>
+        {!template && (
+          <div className="chat-body" hidden={panel !== 'design'}>
+            <DesignPanel site={site} subscribe={subscribe} onStarted={() => setPanel('chat')} />
+          </div>
+        )}
         {!template && (
           <div className="chat-body" hidden={panel !== 'languages'}>
             <LanguagesPanel

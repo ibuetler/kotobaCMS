@@ -354,7 +354,7 @@ export const hostnames = pgTable(
 // ---- M3: AI runs, chat, token ledger ------------------------------------------
 
 export const aiRunStatus = pgEnum('ai_run_status', ['running', 'completed', 'failed', 'cancelled']);
-export const aiRunKind = pgEnum('ai_run_kind', ['prompt', 'quick_action', 'languages']);
+export const aiRunKind = pgEnum('ai_run_kind', ['prompt', 'quick_action', 'languages', 'design']);
 
 /** One AI agent run on a site (REQUIREMENT.md AI-7, AI-10). */
 export const aiRuns = pgTable(

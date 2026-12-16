@@ -1,10 +1,17 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { derivePalette, SITE_LANGUAGES, t, type MessageKey, type Palette } from '@kotoba/shared';
+import { SITE_LANGUAGES, t, type MessageKey, type Palette } from '@kotoba/shared';
 import { ApiError, api, type Catalog, type LabelCheck, type SiteDetail } from '../api';
 import { useSession } from '../session';
 import { Button, Field, Notice, errorText } from '../ui';
 import { suggestLabel } from '../siteUtils';
+import {
+  Chips,
+  ColorPicker,
+  choicePalette,
+  thumbQuery as colorQuery,
+  type ColorChoice,
+} from '../colorPicker';
 
 const STEPS = ['name', 'address', 'profile', 'colors', 'details', 'summary'] as const;
 type Step = (typeof STEPS)[number];
@@ -24,8 +31,6 @@ function defaultLanguage(): string {
   const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
   return LANGUAGES.some(([code]) => code === lang) ? lang : 'en';
 }
-
-type ColorChoice = { presetId: string } | { primary: string };
 
 /** Site creation wizard (REQUIREMENT.md WIZ-1). */
 export function NewSite() {
@@ -85,17 +90,11 @@ export function NewSite() {
 
   const labelStatus = !label ? null : check?.label === label ? check.result : 'checking';
 
-  const palette: Palette | null = useMemo(() => {
-    if (!catalog) return null;
-    if ('primary' in color) return { presetId: null, ...derivePalette(color.primary) };
-    return catalog.presets.find((p) => p.id === color.presetId) ?? null;
-  }, [catalog, color]);
-
-  const thumbQuery =
-    (dark ? 'dark=1&' : '') +
-    ('primary' in color
-      ? `primary=${encodeURIComponent(color.primary)}`
-      : `preset=${encodeURIComponent(color.presetId)}`);
+  const palette: Palette | null = useMemo(
+    () => (catalog ? choicePalette(catalog, color) : null),
+    [catalog, color],
+  );
+  const thumbQuery = colorQuery(color, dark);
 
   if (!user) return null;
   if (!user.emailVerified) {
@@ -265,59 +264,15 @@ export function NewSite() {
             <p className="muted">{t('wizard.colors.hint')}</p>
             {errFor('palette') && <Notice kind="error">{errFor('palette')}</Notice>}
             <div className="colors-layout">
-              <div className="swatches" role="radiogroup" aria-label={t('wizard.colors.title')}>
-                {catalog.presets.map((p) => (
-                  <label
-                    key={p.id}
-                    className={`swatch ${'presetId' in color && color.presetId === p.id ? 'selected' : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="palette"
-                      checked={'presetId' in color && color.presetId === p.id}
-                      onChange={() => setColor({ presetId: p.id })}
-                    />
-                    <Chips palette={p} dark={dark} />
-                    <span>{p.name}</span>
-                  </label>
-                ))}
-                <label className={`swatch ${'primary' in color ? 'selected' : ''}`}>
-                  <input
-                    type="radio"
-                    name="palette"
-                    checked={'primary' in color}
-                    onChange={() => setColor({ primary: customPrimary })}
-                  />
-                  {'primary' in color ? (
-                    <Chips palette={palette} dark={dark} />
-                  ) : (
-                    <span className="chips rainbow" />
-                  )}
-                  <span>{t('wizard.colors.custom')}</span>
-                </label>
-                {'primary' in color && (
-                  <div className="field custom-color">
-                    <label htmlFor="custom-primary">{t('wizard.colors.customLabel')}</label>
-                    <input
-                      id="custom-primary"
-                      type="color"
-                      value={customPrimary}
-                      onChange={(e) => {
-                        setCustomPrimary(e.target.value);
-                        setColor({ primary: e.target.value });
-                      }}
-                    />
-                  </div>
-                )}
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={dark}
-                    onChange={(e) => setDark(e.target.checked)}
-                  />
-                  {t('wizard.colors.dark')}
-                </label>
-              </div>
+              <ColorPicker
+                catalog={catalog}
+                color={color}
+                onColor={setColor}
+                customPrimary={customPrimary}
+                onCustomPrimary={setCustomPrimary}
+                dark={dark}
+                onDark={setDark}
+              />
               <img
                 className="colors-preview"
                 src={`/api/profiles/${profile}/preview.svg?${thumbQuery}`}
@@ -413,17 +368,5 @@ export function NewSite() {
         </div>
       </form>
     </div>
-  );
-}
-
-function Chips({ palette, dark }: { palette: Palette; dark: boolean }) {
-  const v = dark ? palette.dark : palette.light;
-  return (
-    <span className="chips" aria-hidden="true">
-      <span style={{ background: v.bg, borderColor: v.border }} />
-      <span style={{ background: v.primary }} />
-      <span style={{ background: v.accent }} />
-      <span style={{ background: v.text }} />
-    </span>
   );
 }

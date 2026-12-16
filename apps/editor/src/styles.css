@@ -2096,6 +2096,7 @@ a.stat:hover {
 }
 
 /* ---- Languages (multilingual sites) ------------------------------------------------ */
+.design-panel,
 .languages-panel {
   display: grid;
   gap: 0.7rem;
@@ -2103,10 +2104,12 @@ a.stat:hover {
   padding: 1rem;
   overflow-y: auto;
 }
+.design-panel h2,
 .languages-panel h2 {
   font-size: 1.05rem;
   margin: 0;
 }
+.design-panel p,
 .languages-panel p {
   margin: 0;
 }
@@ -2154,6 +2157,7 @@ a.stat:hover {
   display: grid;
   gap: 0.3rem;
 }
+.design-panel .actions,
 .languages-panel .actions {
   display: flex;
   flex-wrap: wrap;
@@ -2161,4 +2165,8 @@ a.stat:hover {
 }
 .languages-panel .block {
   display: block;
+}
+/* In the narrow side panel the swatches sit two by two. */
+.design-panel .swatches {
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
 }

@@ -7,12 +7,14 @@ import {
   globalUsage,
   loadSettings,
   notifySiteEvent,
+  resolvePalette,
   schema,
   siteQuota,
   siteRepoDir,
   translationUsage,
   versionDiff,
   type AuthContext,
+  type ProfileCatalog,
 } from '@kotoba/core';
 import {
   PROMPT_MAX_ATTACHMENTS,
@@ -29,7 +31,15 @@ import {
   type SiteEvents,
 } from '@kotoba/agent';
 import { eq } from 'drizzle-orm';
-import { EXTRA_LANGUAGES_MAX, SITE_LANGUAGES, languageInfo } from '@kotoba/shared';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import {
+  EXTRA_LANGUAGES_MAX,
+  SITE_LANGUAGES,
+  languageInfo,
+  themeCss,
+  type Palette,
+} from '@kotoba/shared';
 import { ApiError, parseBody, requireUser } from './http.js';
 
 const runSchema = z.union([
@@ -46,6 +56,15 @@ const languagesSchema = z
   .object({ languages: z.array(z.string().max(10)).max(EXTRA_LANGUAGES_MAX) })
   .strict();
 
+const designSchema = z
+  .object({
+    palette: z.union([
+      z.object({ presetId: z.string().max(40) }).strict(),
+      z.object({ primary: z.string().max(10) }).strict(),
+    ]),
+  })
+  .strict();
+const THEME_FILE = path.join('assets', 'theme.css');
 const languageCodes: string[] = SITE_LANGUAGES.map((l) => l.code);
 
 const HEARTBEAT_MS = 20_000;
@@ -59,7 +78,8 @@ export const aiRoutes: FastifyPluginAsync<{
   events: SiteEvents;
   /** DeepL; null = the AI translates. */
   translator: Translator | null;
-}> = async (app, { ctx, agent, events, translator }) => {
+  catalog: ProfileCatalog;
+}> = async (app, { ctx, agent, events, translator, catalog }) => {
   async function memberSite(req: FastifyRequest<{ Params: { id: string } }>) {
     const { user } = requireUser(req);
     const found = await getSiteForUser(ctx, user, req.params.id);
@@ -219,6 +239,70 @@ export const aiRoutes: FastifyPluginAsync<{
     }
     await notifySiteEvent(ctx.db, site.id, { type: 'site.changed' });
     return reply.code(202).send({ languages: next, runId: result.runId });
+  });
+
+  /**
+   * The site's colors after creation: `assets/theme.css` is generated again from the
+   * new palette, as one history entry. `customized` warns that the file was edited by
+   * hand (or by the AI) and those edits would be replaced.
+   */
+  app.get<{ Params: { id: string } }>('/api/sites/:id/design', async (req) => {
+    const { found } = await memberSite(req);
+    const { site } = found;
+    const file = path.join(siteRepoDir(ctx.config.DATA_DIR, site.id), THEME_FILE);
+    const current = await readFile(file, 'utf8').catch(() => null);
+    return { customized: current !== null && current !== themeCss(site.palette as Palette) };
+  });
+
+  app.put<{ Params: { id: string } }>('/api/sites/:id/design', async (req, reply) => {
+    const { user, found, target } = await memberSite(req);
+    const { site } = found;
+    if (site.templateId) throw new ApiError(409, 'template_site');
+    const input = parseBody(designSchema, req.body);
+    const palette = resolvePalette(catalog, input.palette);
+    if (!palette) throw new ApiError(400, 'invalid_input', { field: 'palette' });
+    const name =
+      palette.presetId !== null
+        ? (catalog.preset(palette.presetId)?.name ?? palette.presetId)
+        : `custom ${palette.light.primary}`;
+    const file = path.join(siteRepoDir(ctx.config.DATA_DIR, site.id), THEME_FILE);
+    const result = await agent.start(user, target, {
+      task: {
+        kind: 'design',
+        display: `Change the colors: ${name}`,
+        prompt: `Change the colors: ${name}`,
+        work: {
+          engine: 'platform',
+          run: async ({ activity }) => {
+            const css = themeCss(palette);
+            const before = await readFile(file, 'utf8').catch(() => null);
+            if (before !== css) {
+              await mkdir(path.dirname(file), { recursive: true });
+              await writeFile(file, css);
+              activity({ tool: 'write_file', path: 'assets/theme.css', ok: true });
+            }
+            return {
+              text:
+                before === css
+                  ? `The site already uses the ${name} colors.`
+                  : `Changed the colors to ${name}. Publish the site to make them live.`,
+              characters: 0,
+            };
+          },
+        },
+        // The palette follows the file: saved only when the run got through.
+        onDone: async (commit, completed) => {
+          if (!commit && !completed) return;
+          await ctx.db
+            .update(schema.sites)
+            .set({ palette: palette as typeof site.palette })
+            .where(eq(schema.sites.id, site.id));
+          await notifySiteEvent(ctx.db, site.id, { type: 'site.changed' });
+        },
+      },
+    });
+    if (!result.ok) return startFailed(result.error);
+    return reply.code(202).send({ runId: result.runId });
   });
 
   /** Lets the AI complete missing or outdated translations. */

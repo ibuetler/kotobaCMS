@@ -40,7 +40,8 @@ export function gitAuthor(ctx: AuthContext, user: Pick<SessionUser, 'id' | 'user
   return { name: user.username, email: `${user.id}@users.${ctx.config.BASE_DOMAIN}` };
 }
 
-function resolvePalette(
+/** A preset or a custom primary color as the full palette; null when invalid. */
+export function resolvePalette(
   catalog: ProfileCatalog,
   input: CreateSiteInput['palette'],
 ): Palette | null {

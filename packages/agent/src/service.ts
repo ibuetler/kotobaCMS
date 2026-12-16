@@ -33,7 +33,7 @@ const { aiRuns, chatMessages, users } = schema;
 export const PROMPT_MAX_CHARS = 8000;
 /** Images a user may attach to one prompt (ED-5). */
 export const PROMPT_MAX_ATTACHMENTS = 6;
-export type RunKind = 'prompt' | 'quick_action' | 'languages';
+export type RunKind = 'prompt' | 'quick_action' | 'languages' | 'design';
 /** Language runs may take this many times the usual steps and time. */
 export const LANGUAGE_RUN_FACTOR = 3;
 const HISTORY_MESSAGES = 10;
@@ -225,7 +225,7 @@ export class AgentService {
       media?: string[];
       /** A run the platform writes itself (adding or removing languages). */
       task?: {
-        kind: 'languages';
+        kind: 'languages' | 'design';
         prompt: string;
         display: string;
         /**
@@ -640,7 +640,7 @@ export class AgentService {
     }
     const workMessage =
       args.work && result.error && result.outcome === 'error'
-        ? `The translation failed: ${result.error.message} Nothing was changed.`
+        ? `${args.kind === 'design' ? 'The color change' : 'The translation'} failed: ${result.error.message} Nothing was changed.`
         : null;
 
     // One version per completed run (AI-8); anything else is rolled back (AI-7).
