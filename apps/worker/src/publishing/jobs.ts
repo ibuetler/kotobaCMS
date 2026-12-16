@@ -3,6 +3,7 @@ import { connect } from 'node:tls';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   CERT_MAX_ATTEMPTS,
+  cleanupStats,
   hostnamesNeedingCertCheck,
   JOBS,
   purgeDeletedSites,
@@ -137,6 +138,12 @@ export async function registerPublishingJobs(opts: {
     if (removed.length) log('info', 'deleted sites removed', { sites: removed });
   });
   await boss.schedule(JOBS.sitePurge, '17 3 * * *', {});
+
+  // Visitor statistics: yesterday's salt goes, so nobody can match the hashes to anyone.
+  await boss.work(JOBS.statsCleanup, { batchSize: 1 }, async () => {
+    await cleanupStats(deps);
+  });
+  await boss.schedule(JOBS.statsCleanup, '2 0 * * *', {});
 
   await boss.work<{ siteId?: unknown }>(JOBS.thumbnail, { batchSize: 1 }, async ([job]) => {
     const siteId = job?.data?.siteId;

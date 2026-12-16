@@ -53,6 +53,9 @@ const envSchema = z.object({
   /** Chromium for publish thumbnails (LAND-6); unset = no thumbnails. */
   THUMBNAIL_CHROMIUM_PATH: optionalString,
 
+  /** Country database (MaxMind format, e.g. DB-IP Country Lite) for visitor statistics. */
+  GEOIP_DB: optionalString,
+
   DATABASE_URL: z.string().url(),
   SESSION_SECRET: secret,
   PREVIEW_TOKEN_SECRET: secret,

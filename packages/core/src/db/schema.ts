@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  date,
   bigserial,
   boolean,
   index,
@@ -9,6 +10,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -673,3 +675,44 @@ export const featureRequestImages = pgTable(
   },
   (t) => [index('feature_request_images_request_idx').on(t.requestId)],
 );
+
+/**
+ * Visitor statistics of published sites (STAT): daily counts per metric, never
+ * per person. Metrics: `views` and `visitors` (key ''), `page`, `notfound` (views per
+ * path), `referrer`, `country`, `browser`, `os`, `device` (visitors per value).
+ */
+export const siteStats = pgTable(
+  'site_stats',
+  {
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    metric: text('metric').notNull(),
+    key: text('key').notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.metric, t.key] })],
+);
+
+/**
+ * Who was already counted today: a hash of the day's secret salt, the site, the IP
+ * address and the browser. Removed after a day, together with the salt.
+ */
+export const siteVisitorHashes = pgTable(
+  'site_visitor_hashes',
+  {
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    hash: text('hash').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.hash] })],
+);
+
+/** The secret salt of each day's visitor hashes; deleted once the day is over. */
+export const statsSalts = pgTable('stats_salts', {
+  day: date('day', { mode: 'string' }).primaryKey(),
+  salt: text('salt').notNull(),
+});

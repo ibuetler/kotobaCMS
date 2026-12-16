@@ -45,6 +45,18 @@ notices) through [[email provider]].
 We use only cookies that are needed for the service: a session cookie and a
 security (CSRF) cookie on the app. We do not use tracking or advertising cookies.
 
+## Visitors of published sites
+
+When someone visits a site published with kotobaCMS, the server delivers the page and
+counts the visit for the site's owner, without cookies. From the IP address we look up
+the country; to count each visitor only once a day, we keep a one-way hash of the IP
+address and browser made with a secret that changes every day and is deleted after it.
+The IP address itself is not stored for the statistics. Site owners see only totals per
+day: page views, visitors, pages, referring sites, countries, browser and operating
+system families, and device types. Search engines and other bots are not counted.
+The country is looked up in the DB-IP Country Lite database (db-ip.com, CC BY 4.0),
+locally on our server. Statistics are kept for about 13 months.
+
 ## Hosting
 
 The service runs on servers in [[country]] operated by [[hosting provider]].

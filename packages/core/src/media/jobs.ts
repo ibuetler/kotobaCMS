@@ -16,6 +16,8 @@ export const JOBS = {
   publishingTick: 'publishing-tick',
   /** Daily: remove sites deleted longer ago than the restore period (DEL-1): `{}`. */
   sitePurge: 'site-purge',
+  /** Just after midnight UTC: drop yesterday's visitor salt and hashes, old statistics. */
+  statsCleanup: 'stats-cleanup',
 } as const;
 
 export interface JobOptions {

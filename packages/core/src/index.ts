@@ -14,3 +14,4 @@ export * from './publishing/index.js';
 export * from './settings.js';
 export * from './tokens/index.js';
 export * from './templates/index.js';
+export * from './stats/index.js';

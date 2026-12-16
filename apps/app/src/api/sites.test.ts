@@ -9,6 +9,7 @@ import {
   MemoryMailer,
   purgeDeletedSites,
   siteRepoDir,
+  StatsRecorder,
   verifyPreviewToken,
   type Database,
 } from '@kotoba/core';
@@ -232,5 +233,31 @@ describe.skipIf(!url)('sites API (integration)', () => {
     expect((await alice.get('/api/sites/label-check?label=alice')).json()).toEqual({
       available: true,
     });
+  });
+  it('shows visitor statistics to members only', async () => {
+    const alice = await user('alice');
+    const id = (await alice.post('/api/sites', site)).json().site.id as string;
+    const stats = new StatsRecorder({ db: database.db, now: () => clock, country: () => 'CH' });
+    await stats.record({
+      siteId: id,
+      host: 'alice.kotobacms.test',
+      url: '/about',
+      status: 200,
+      ip: '203.0.113.9',
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+      referer: undefined,
+    });
+    await stats.flush();
+
+    const res = (await alice.get(`/api/sites/${id}/stats?days=7`)).json();
+    expect(res.published).toBe(false);
+    expect(res.stats.days).toHaveLength(7);
+    expect(res.stats.totals).toEqual({ views: 1, visitors: 1 });
+    expect(res.stats.top.page).toEqual([{ key: '/about', count: 1 }]);
+    expect(res.stats.top.country).toEqual([{ key: 'CH', count: 1 }]);
+    expect((await alice.get(`/api/sites/${id}/stats`)).json().stats.days).toHaveLength(30);
+    expect((await alice.get(`/api/sites/${id}/stats?days=5`)).json().stats.days).toHaveLength(30);
+    const bob = await user('bob');
+    expect((await bob.get(`/api/sites/${id}/stats`)).statusCode).toBe(404);
   });
 });

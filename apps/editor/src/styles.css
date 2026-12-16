@@ -2199,3 +2199,124 @@ a.stat:hover {
 .deleted-sites .block {
   display: block;
 }
+/* Visitors tab: totals, visitors per day, top lists. */
+.visitors-panel {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  padding: 1rem;
+  overflow-y: auto;
+}
+.visitors-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.visitors-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.visitors-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.visitors-totals > div {
+  display: grid;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.visitors-number {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.visitors-chart {
+  margin: 0;
+}
+.visitors-tip {
+  min-height: 1.4rem;
+  font-size: 0.85rem;
+}
+.visitors-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.visitors-chart .hit {
+  fill: transparent;
+}
+.visitors-chart .bar {
+  pointer-events: none;
+  fill: var(--accent);
+  opacity: 0.85;
+}
+.visitors-chart .bar.on {
+  opacity: 1;
+}
+.visitors-chart .baseline {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.visitors-chart .axis {
+  fill: var(--muted);
+  font-size: 9px;
+}
+.visitors-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.visitors-table th,
+.visitors-table td {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.visitors-table th:first-child,
+.visitors-table td:first-child {
+  text-align: left;
+}
+.visitors-list h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+.visitors-list ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.visitors-list li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+}
+.visitors-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.visitors-key {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visitors-count {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}

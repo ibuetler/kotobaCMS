@@ -5,6 +5,7 @@ import {
   createPreviewToken,
   createSite,
   getSiteForUser,
+  statsReport,
   listSitesForUser,
   PREVIEW_TOKEN_TTL_MS,
   SITE_DESCRIPTION_MAX,
@@ -160,6 +161,21 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AuthContext; catalog: Profile
     if (!found) throw new ApiError(404, 'not_found');
     return { site: siteDetail(found.site, found.role, found.hostname, catalog) };
   });
+
+  /** Visitor statistics of the published site (aggregates only), for its members. */
+  app.get<{ Params: { id: string }; Querystring: { days?: string } }>(
+    '/api/sites/:id/stats',
+    async (req) => {
+      const { user } = requireUser(req);
+      const found = await getSiteForUser(ctx, user, req.params.id);
+      if (!found) throw new ApiError(404, 'not_found');
+      const days = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+      return {
+        published: found.site.livePublishN !== null,
+        stats: await statsReport(ctx.db, found.site.id, days, ctx.now()),
+      };
+    },
+  );
 
   /** The profile thumbnail in the site's own colors (dashboard tiles). */
   app.get<{ Params: { id: string } }>('/api/sites/:id/thumbnail.svg', async (req, reply) => {

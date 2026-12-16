@@ -1,6 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import { and, eq, isNull, ne } from 'drizzle-orm';
-import { ConfigError, createDatabase, loadConfig, schema } from '@kotoba/core';
+import { ConfigError, createDatabase, loadConfig, schema, StatsRecorder } from '@kotoba/core';
+import { openCountryLookup } from './geoip.js';
 import { buildSiteServer } from './server.js';
 import { cachedLookup } from './live.js';
 
@@ -25,7 +26,18 @@ async function main() {
       .limit(1);
     return row ?? null;
   });
+  const log = (msg: string, extra: Record<string, unknown> = {}) =>
+    console.log(JSON.stringify({ level: 'info', service: 'site-server', msg, ...extra }));
+  const geo = await openCountryLookup(config.GEOIP_DB, log);
+  const stats = new StatsRecorder({
+    db: database.db,
+    now: () => new Date(),
+    country: geo.lookup,
+    log: (msg, err) => log(msg, { err: (err as Error).message }),
+  });
+  const stopStats = stats.start();
   const app = await buildSiteServer({
+    recordHit: (hit) => stats.record(hit),
     baseDomain: config.BASE_DOMAIN,
     dataDir: config.DATA_DIR,
     previewTokenSecret: config.PREVIEW_TOKEN_SECRET,
@@ -44,6 +56,8 @@ async function main() {
   });
   const stop = async () => {
     await app.close();
+    await stopStats();
+    geo.close();
     await database.close();
     process.exit(0);
   };

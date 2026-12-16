@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createPreviewToken } from '@kotoba/core';
+import { createPreviewToken, type Hit } from '@kotoba/core';
 import { ERROR_PAGE_CSP } from '@kotoba/shared';
 import { buildSiteServer } from './server.js';
 import { injectBeforeBodyEnd, navScript } from './preview.js';
@@ -204,6 +204,7 @@ describe('live sites', () => {
   };
   const get = (host: string, url: string, headers: Record<string, string> = {}) =>
     server.inject({ url, headers: { host, ...headers } });
+  const hits: Hit[] = [];
 
   beforeAll(async () => {
     liveDir = await mkdtemp(path.join(tmpdir(), 'kotoba-live-'));
@@ -233,11 +234,47 @@ describe('live sites', () => {
       previewTokenSecret: SECRET,
       lookupSite: async (host) => sites[host] ?? null,
       now: () => NOW,
+      recordHit: async (hit) => {
+        hits.push(hit);
+      },
     });
   });
   afterAll(async () => {
     await server.close();
     await rm(liveDir, { recursive: true, force: true });
+  });
+
+  it('counts page views of live sites, not files, redirects or previews', async () => {
+    hits.length = 0;
+    const ua = { 'user-agent': 'Mozilla/5.0 Firefox/130.0', referer: 'https://example.org/x' };
+    const home = await get('shop.kotobacms.test', '/?utm=1', ua);
+    await get('shop.kotobacms.test', '/', { ...ua, 'if-none-match': home.headers.etag as string });
+    await get('shop.kotobacms.test', '/about', ua);
+    await get('shop.kotobacms.test', '/nope', ua);
+    await get('shop.kotobacms.test', '/favicon.ico', ua);
+    await get('shop.kotobacms.test', '/style.css', ua);
+    await get('shop.kotobacms.test', `/media/${MEDIA}/w640.webp`, ua);
+    await get('shop.kotobacms.test', '/blog', ua);
+    await server.inject({
+      method: 'HEAD',
+      url: '/about',
+      headers: { host: 'shop.kotobacms.test' },
+    });
+    await get('down.kotobacms.test', '/', ua);
+    await get('preview.kotobacms.test', '/', ua);
+    expect(hits.map((h) => [h.url, h.status])).toEqual([
+      ['/?utm=1', 200],
+      ['/', 200],
+      ['/about', 200],
+      ['/nope', 404],
+    ]);
+    expect(hits[0]).toMatchObject({
+      siteId: LIVE,
+      host: 'shop.kotobacms.test',
+      userAgent: ua['user-agent'],
+      referer: 'https://example.org/x',
+    });
+    expect(hits[0]!.ip).toBeTruthy();
   });
 
   it('serves the current snapshot with static-site headers', async () => {

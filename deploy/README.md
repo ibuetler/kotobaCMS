@@ -78,6 +78,7 @@ Edit `.env`. The values that matter for a public release:
 | `AI_WEB_FETCH`, `AI_WEB_FETCHES_PER_HOUR`                           | the AI may read public pages a member links in a prompt (`true`, 30 per hour); `false` turns it off |
 | `DEEPL_API_KEY`                                                     | optional: DeepL key for adding languages without AI tokens (Free keys end in `:fx`)                 |
 | `DEEPL_MONTHLY_CHARACTERS`                                          | DeepL characters per month for all sites, default `500000` (admin console)                          |
+| `GEOIP_DIR`                                                         | optional: host folder with `dbip-country.mmdb` (DB-IP Country Lite) for visitor countries           |
 | `FREE_TOKENS_PER_MONTH`                                             | AI tokens per site and month, default `500000` (changeable later in the admin console)              |
 | `AI_GLOBAL_MONTHLY_TOKEN_CAP`                                       | e.g. `20000000`: all sites together per month; AI pauses when reached (empty = no cap)              |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | a real mail server; without it, verification links are only written to the `app` log                |

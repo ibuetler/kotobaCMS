@@ -3,6 +3,7 @@ import { constants as zlib } from 'node:zlib';
 import Fastify, {
   type FastifyInstance,
   type FastifyReply,
+  type FastifyRequest,
   type FastifyServerOptions,
 } from 'fastify';
 import compress from '@fastify/compress';
@@ -15,7 +16,8 @@ import {
   t,
 } from '@kotoba/shared';
 import { registerPreview } from './preview.js';
-import { liveHeaders, serveLive, type SiteLookup } from './live.js';
+import type { Hit } from '@kotoba/core';
+import { liveHeaders, serveLive, type LiveSite, type SiteLookup } from './live.js';
 
 function sendErrorPage(reply: FastifyReply, page: Parameters<typeof errorPage>[0]) {
   return reply
@@ -38,6 +40,8 @@ export async function buildSiteServer(opts: {
   lookupSite?: SiteLookup | null;
   logger?: FastifyServerOptions['logger'];
   now?: () => Date;
+  /** Visitor statistics: called for every HTML page (and page 404) of a live site. */
+  recordHit?: (hit: Hit) => Promise<void>;
 }): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ?? false,
@@ -78,6 +82,27 @@ export async function buildSiteServer(opts: {
   });
 
   const lookupSite = opts.lookupSite ?? null;
+  /** Counts a page view; never delays or breaks the response. */
+  const count = (req: FastifyRequest, reply: FastifyReply, site: LiveSite) => {
+    if (!opts.recordHit || req.method !== 'GET') return;
+    const status = reply.statusCode;
+    if (status !== 200 && status !== 304 && status !== 404) return;
+    const type = String(reply.getHeader('content-type') ?? '');
+    if (status !== 304 && !type.startsWith('text/html')) return;
+    // A 304 has no type; a 404 for a missing image or icon is not a page.
+    if (status !== 200 && !/(^|\/)([^./]*|[^/]*\.html)$/.test(req.url.split('?')[0]!)) return;
+    opts
+      .recordHit({
+        siteId: site.siteId,
+        host: normalizeHost(req.headers.host!),
+        url: req.url,
+        status: status === 304 ? 200 : status,
+        ip: req.ip,
+        userAgent: req.headers['user-agent'],
+        referer: req.headers.referer,
+      })
+      .catch((err: unknown) => req.log.warn({ err }, 'visit not counted'));
+  };
   app.route({
     method: ['GET', 'HEAD'],
     url: '/*',
@@ -87,7 +112,10 @@ export async function buildSiteServer(opts: {
       const site = await lookupSite(normalizeHost(req.headers.host!));
       if (!site) return reply.callNotFound();
       const outcome = await serveLive(req, reply, site, opts.dataDir);
-      if (outcome === 'served') return reply;
+      if (outcome === 'served') {
+        count(req, reply, site);
+        return reply;
+      }
       if (outcome === 'unavailable') {
         liveHeaders(reply);
         return sendErrorPage(reply, {
@@ -100,6 +128,8 @@ export async function buildSiteServer(opts: {
       // A published site without this page (and without its own 404.html).
       if (site.livePublishN !== null && site.status !== 'draft' && site.status !== 'deleted') {
         liveHeaders(reply);
+        reply.code(404).type('text/html; charset=utf-8');
+        count(req, reply, site);
         return sendErrorPage(reply, { status: 404 });
       }
       return reply.callNotFound();

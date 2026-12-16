@@ -96,9 +96,16 @@ services:
   site-server:
     <<: *node-service
     command: ['node', '--enable-source-maps', 'apps/site-server/dist/index.js']
+    environment:
+      DATABASE_URL: postgres://kotoba:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kotoba
+      PORT: '3000'
+      # Country of visitors for the statistics (DB-IP Country Lite, refreshed monthly
+      # outside kotobaCMS). Without the file, countries show as unknown.
+      GEOIP_DB: /run/geoip/dbip-country.mmdb
     volumes:
       # Read-only: the site server never changes site files.
       - kotoba-data:/data:ro
+      - ${GEOIP_DIR:-./geoip}:/run/geoip:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
