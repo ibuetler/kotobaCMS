@@ -18,8 +18,68 @@ import {
 } from './html.js';
 import { DEEPL_MAX_REQUEST_BYTES } from './deepl.js';
 
-/** Translates texts; `html` texts are HTML fragments. */
-export type TranslateFn = (texts: string[], html: boolean) => Promise<string[]>;
+/** Translates texts; `html` texts are HTML fragments; `context` describes them. */
+export type TranslateFn = (texts: string[], html: boolean, context?: string) => Promise<string[]>;
+
+/** What an element is, for the context of its label. */
+const ELEMENT_WORDS: Record<string, string> = {
+  nav: 'a navigation menu',
+  a: 'a link',
+  button: 'a button',
+  input: 'a form field',
+  textarea: 'a form field',
+  select: 'a selection field',
+  form: 'a form',
+  img: 'an image',
+  section: 'a page section',
+  header: 'the page header',
+  footer: 'the page footer',
+  aside: 'a sidebar',
+  ul: 'a list',
+  ol: 'a list',
+};
+
+/** "Main navigation" in each site language: one-word labels confuse translators. */
+const MAIN_NAVIGATION: Record<string, string> = {
+  en: 'Main navigation',
+  de: 'Hauptnavigation',
+  fr: 'Navigation principale',
+  it: 'Navigazione principale',
+  rm: 'Navigaziun principala',
+  es: 'Navegación principal',
+  pt: 'Navegação principal',
+  nl: 'Hoofdnavigatie',
+  pl: 'Nawigacja główna',
+  sv: 'Huvudnavigering',
+  ja: 'メインナビゲーション',
+};
+const MAIN_NAVIGATION_EN = new Set([
+  'main',
+  'main navigation',
+  'main menu',
+  'primary',
+  'primary navigation',
+  'site navigation',
+  'navigation',
+]);
+
+/** A fixed name for the main navigation menu, or null. */
+function navigationName(label: string, source: string, target: string): string | null {
+  const known =
+    source === 'en'
+      ? MAIN_NAVIGATION_EN.has(label.trim().toLowerCase())
+      : label.trim() === MAIN_NAVIGATION[source];
+  return known ? (MAIN_NAVIGATION[target] ?? null) : null;
+}
+
+function describe(tag: string, name: string): string {
+  if (name === 'alt') return 'Text alternative (alt text) of an image on a web page.';
+  const what = ELEMENT_WORDS[tag] ?? `a <${tag}> element`;
+  if (name === 'value') return `Caption of ${what} on a web page.`;
+  if (name === 'placeholder') return `Placeholder text of ${what} on a web page.`;
+  if (name === 'title') return `Tooltip of ${what} on a web page.`;
+  return `Accessible name read by screen readers (${name}) of ${what} on a web page; translate it as the usual label for such an element.`;
+}
 
 /** Elements whose content is never sent for translation. */
 const PROTECTED = new Set([
@@ -57,27 +117,15 @@ const HOLDER_RE = /<kt-k i="(\d+)"\s*(?:\/>|>\s*<\/kt-k>)/g;
 
 const hasLetters = (s: string) => /\p{L}/u.test(s);
 
-/** The visible characters a translation of the page would send (an estimate). */
-export function countCharacters(html: string): number {
-  const tokens = tokenize(html);
+/**
+ * The characters a translation of the page sends (text without markup). DeepL bills
+ * somewhat less, as it does not count all whitespace: an upper bound.
+ */
+export async function countCharacters(html: string): Promise<number> {
   let n = 0;
-  let skip = -1;
-  tokens.forEach((tk, i) => {
-    if (i <= skip) return;
-    if (tk.t === 'open') {
-      if (PROTECTED.has(tk.name) || isNoTranslate(tk)) {
-        skip = elementEnd(tokens, i);
-        return;
-      }
-      for (const name of TEXT_ATTRS) n += attr(tk, name)?.trim().length ?? 0;
-      if (tk.name === 'meta' && META_NAMES.has(metaName(tk)))
-        n += attr(tk, 'content')?.trim().length ?? 0;
-    } else if (tk.t === 'text') {
-      n += decodeEntities(tk.raw).replace(/\s+/g, ' ').trim().length;
-    } else if (tk.t === 'rawtext' && i > 0) {
-      const prev = tokens[i - 1];
-      if (prev?.t === 'open' && prev.name === 'title') n += tk.raw.trim().length;
-    }
+  await translateDocument(html, async (texts, isHtml) => {
+    for (const t of texts) n += decodeEntities(isHtml ? t.replace(/<[^>]*>/g, '') : t).length;
+    return texts;
   });
   return n;
 }
@@ -98,9 +146,14 @@ function isNoTranslate(tk: OpenToken): boolean {
  * the title, meta descriptions and readable attributes as separate texts.
  * Returns the translated document; links and structure are not touched here.
  */
-export async function translateDocument(html: string, translate: TranslateFn): Promise<string> {
+export async function translateDocument(
+  html: string,
+  translate: TranslateFn,
+  langs?: { source: string; target: string },
+): Promise<string> {
   const tokens = tokenize(html);
-  const texts: { text: string; apply: (s: string) => void }[] = [];
+  const texts: { text: string; kind: string; apply: (s: string) => void }[] = [];
+  const PAGE_KIND = 'Title or description of a web page.';
 
   // Head: title and meta descriptions.
   const bodyOpen = findOpen(tokens, 'body');
@@ -113,6 +166,7 @@ export async function translateDocument(html: string, translate: TranslateFn): P
         const idx = i;
         texts.push({
           text: decodeEntities(tk.raw.trim()),
+          kind: PAGE_KIND,
           apply: (s) => (tokens[idx] = { t: 'rawtext', raw: encodeText(s) }),
         });
       }
@@ -123,6 +177,7 @@ export async function translateDocument(html: string, translate: TranslateFn): P
         const idx = i;
         texts.push({
           text: content,
+          kind: PAGE_KIND,
           apply: (s) => (tokens[idx] = setAttrs(tokens[idx] as OpenToken, { content: s })),
         });
       }
@@ -163,8 +218,17 @@ export async function translateDocument(html: string, translate: TranslateFn): P
         const n = marked.length;
         marked.push({ attrs: {} });
         for (const name of readable) {
+          const fixed =
+            tk.name === 'nav' && name === 'aria-label' && langs
+              ? navigationName(attr(tk, name)!, langs.source, langs.target)
+              : null;
+          if (fixed) {
+            marked[n]!.attrs[name] = fixed;
+            continue;
+          }
           texts.push({
             text: attr(tk, name)!,
+            kind: describe(tk.name, name),
             apply: (s) => (marked[n]!.attrs[name] = s),
           });
         }
@@ -204,11 +268,21 @@ export async function translateDocument(html: string, translate: TranslateFn): P
     sendable.forEach((s, k) => (translatedChunks[s.i] = result[k] ?? s.c));
   }
   if (texts.length) {
-    const result = await translate(
-      texts.map((x) => x.text),
-      false,
-    );
-    texts.forEach((x, k) => x.apply(result[k] ?? x.text));
+    // Short texts get context: what they are, and what the page is about.
+    const about = stripTags(chunks.join(' ').replace(HOLDER_RE, ' '))
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1500);
+    const kinds = [...new Set(texts.map((x) => x.kind))];
+    for (const kind of kinds) {
+      const group = texts.filter((x) => x.kind === kind);
+      const result = await translate(
+        group.map((x) => x.text),
+        false,
+        about ? `${kind} The page reads: ${about}` : kind,
+      );
+      group.forEach((x, k) => x.apply(result[k] ?? x.text));
+    }
   }
 
   // Put the protected parts back; every one must come back exactly once.

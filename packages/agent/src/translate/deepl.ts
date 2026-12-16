@@ -9,6 +9,8 @@ export interface TranslateOptions {
   target: string;
   /** The texts are HTML fragments. */
   html: boolean;
+  /** Describes the texts for DeepL (not translated, not billed). */
+  context?: string;
   signal?: AbortSignal;
 }
 
@@ -105,6 +107,7 @@ export function createDeepL(opts: {
           source_lang: o.source.toUpperCase(),
           target_lang: TARGET[o.target] ?? o.target.toUpperCase(),
           show_billed_characters: true,
+          ...(o.context ? { context: o.context } : {}),
           ...(o.html ? { tag_handling: 'html' } : {}),
         };
         const data = (await call(

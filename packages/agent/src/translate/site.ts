@@ -53,7 +53,9 @@ export async function estimateTranslation(
 ): Promise<{ pages: number; characters: number }> {
   const pages = await mainPages(root);
   let characters = 0;
-  for (const p of pages) characters += countCharacters(await readFile(path.join(root, p), 'utf8'));
+  for (const p of pages) {
+    characters += await countCharacters(await readFile(path.join(root, p), 'utf8')).catch(() => 0);
+  }
   return { pages: pages.length, characters };
 }
 
@@ -105,16 +107,21 @@ export async function changeLanguages(c: LanguageChange): Promise<LanguageChange
         const source = await readFile(path.join(root, page), 'utf8');
         let html: string;
         try {
-          html = await translateDocument(source, async (texts, isHtml) => {
-            const r = await translator.translate(texts, {
-              source: main,
-              target: code,
-              html: isHtml,
-              signal: c.signal,
-            });
-            characters += r.characters;
-            return r.texts;
-          });
+          html = await translateDocument(
+            source,
+            async (texts, isHtml, context) => {
+              const r = await translator.translate(texts, {
+                source: main,
+                target: code,
+                html: isHtml,
+                context,
+                signal: c.signal,
+              });
+              characters += r.characters;
+              return r.texts;
+            },
+            { source: main, target: code },
+          );
           c.onActivity({ tool: 'translate_page', path: page, to: code, ok: true });
         } catch (err) {
           // The service itself failed (key, quota, outage): stop, nothing is saved.

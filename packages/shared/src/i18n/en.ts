@@ -291,7 +291,7 @@ export const en = {
     'DeepL translates every page, including header, navigation, footer, page titles and image texts. Language buttons (like DE | EN) are added to every page.',
   'languages.howCostDeepl':
     'Translating with DeepL uses no AI tokens and takes about a minute. {left} DeepL characters are left this month for all sites. You can undo it in History.',
-  'languages.estimate': 'About {characters} characters to translate.',
+  'languages.estimate': 'At most {characters} DeepL characters.',
   'languages.aiFor':
     'DeepL does not offer {languages}: the AI translates this change and uses tokens.',
   'languages.apply': 'Apply',

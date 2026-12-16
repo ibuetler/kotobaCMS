@@ -81,7 +81,27 @@ describe('translateDocument', () => {
     const sent = log.map((l) => l.texts.join('\n')).join('\n');
     expect(sent).not.toContain('npm install');
     expect(sent).not.toContain('console.log');
-    expect(countCharacters(PAGE)).toBeGreaterThan(30);
+    const counted = await countCharacters(PAGE);
+    expect(counted).toBeGreaterThan(100);
+    expect(counted).toBeLessThan(PAGE.length / 2);
+  });
+
+  it('gives short texts context: what they are and what the page says', async () => {
+    const contexts = new Map<string, string>();
+    await translateDocument(PAGE, async (texts, html, context) => {
+      if (!html) for (const t of texts) contexts.set(t, context ?? '');
+      return texts;
+    });
+    expect(contexts.get('Main')).toMatch(/^Accessible name .* of a navigation menu/);
+    expect(contexts.get('Main')).toContain('The page reads: Acme About Posts Hello world');
+    expect(contexts.get('Our team')).toMatch(/^Text alternative/);
+    // The main navigation has a fixed name per language.
+    const out = await translateDocument(PAGE, async (texts) => texts, {
+      source: 'en',
+      target: 'de',
+    });
+    expect(out).toContain('<nav aria-label="Hauptnavigation">');
+    expect(contexts.get('About us')).toMatch(/^Title or description/);
   });
 
   it('fails when the translation drops a protected part', async () => {
