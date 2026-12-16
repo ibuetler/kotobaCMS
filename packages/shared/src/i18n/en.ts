@@ -13,6 +13,7 @@ export const en = {
   'landing.pricing.body':
     'Every site gets a free monthly AI allowance. Need more? Buy extra tokens. Your own domain is available as a paid add-on.',
   'landing.showcase.title': 'Made with kotobaCMS',
+  'landing.showcase.visit': 'Visit site',
   'landing.showcase.empty': 'The first sites are being crafted right now.',
   'landing.cta.register': 'Create your site',
   'landing.cta.login': 'Log in',

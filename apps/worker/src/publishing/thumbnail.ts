@@ -15,6 +15,8 @@ import path from 'node:path';
 const ORIGIN = 'http://site.invalid';
 const VIEWPORT = { width: 1280, height: 800 };
 export const THUMBNAIL_WIDTH = 640;
+/** The tile scrolls through the top of the page on hover: at most 2.5 screens. */
+const MAX_PAGE_HEIGHT = 2000;
 
 /**
  * Serves a request of the headless browser from the site's live snapshot (and its
@@ -97,8 +99,13 @@ export function createThumbnailer(opts: { chromiumPath: string; dataDir: string 
         const page = await context.newPage();
         page.setDefaultTimeout(15_000);
         await page.goto(`${ORIGIN}/`, { waitUntil: 'load', timeout: 15_000 });
-        const png = await page.screenshot({ type: 'png', fullPage: false, timeout: 10_000 });
-        const webp = await sharp(png).resize(THUMBNAIL_WIDTH).webp({ quality: 72 }).toBuffer();
+        const png = await page.screenshot({ type: 'png', fullPage: true, timeout: 10_000 });
+        const { width = VIEWPORT.width, height = VIEWPORT.height } = await sharp(png).metadata();
+        const webp = await sharp(png)
+          .extract({ left: 0, top: 0, width, height: Math.min(height, MAX_PAGE_HEIGHT) })
+          .resize(THUMBNAIL_WIDTH)
+          .webp({ quality: 72 })
+          .toBuffer();
         const file = thumbnailPath(opts.dataDir, siteId);
         await mkdir(path.dirname(file), { recursive: true });
         const tmp = `${file}.${process.pid}.tmp`;

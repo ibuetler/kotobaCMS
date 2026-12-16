@@ -92,13 +92,50 @@ ol.steps li::before {
   content: '0' counter(s); display: block; margin-bottom: .6rem;
   font: 700 .85rem/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 1px; color: var(--violet);
 }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
-a.tile { display: grid; gap: .25rem; text-decoration: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; padding-bottom: .9rem; transition: border-color .15s, transform .15s; }
-a.tile:hover, a.tile:focus-visible { border-color: var(--accent); transform: translateY(-2px); color: var(--fg); }
-a.tile img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; display: block; border-bottom: 1px solid var(--line); margin-bottom: .5rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1.5rem; }
+a.tile {
+  position: relative; display: flex; flex-direction: column; text-decoration: none; color: var(--fg);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 1px 2px #0003, 0 8px 24px -12px #0006;
+  transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+a.tile:hover, a.tile:focus-visible {
+  border-color: var(--accent); transform: translateY(-4px); color: var(--fg);
+  box-shadow: 0 2px 4px #0003, 0 22px 44px -18px color-mix(in srgb, var(--accent) 45%, #0008);
+}
+a.tile .shot { background: var(--soft); padding: 0 .75rem; border-bottom: 1px solid var(--line); }
+a.tile .bar { display: flex; align-items: center; gap: .35rem; padding: .6rem .1rem; }
+a.tile .bar i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--line); flex: none; }
+a.tile:hover .bar i:nth-child(1) { background: #ff5f57; }
+a.tile:hover .bar i:nth-child(2) { background: #febc2e; }
+a.tile:hover .bar i:nth-child(3) { background: #28c840; }
+a.tile .bar span {
+  flex: 1; min-width: 0; margin-left: .5rem; padding: .15rem .7rem; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+  font: .75rem/1.4 ui-monospace, 'SF Mono', Menlo, monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+a.tile .frame { aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px 8px 0 0; border: 1px solid var(--line); border-bottom: 0; background: #fff; }
+/* The screenshot covers the top of the page; hovering scrolls down through it. */
+a.tile img.page { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; transition: object-position 4s ease-in-out; }
+a.tile:hover img.page:not(.mock), a.tile:focus-visible img.page:not(.mock) { object-position: bottom; transition-duration: 6s; }
+a.tile .info { display: grid; gap: .35rem; padding: 1rem 1.1rem 1.1rem; flex: 1; align-content: start; }
+a.tile strong { font-size: 1.15rem; letter-spacing: -.3px; overflow-wrap: anywhere; }
+a.tile .info p {
+  margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+a.tile .foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
+a.tile .swatches { width: 78px; height: 18px; display: block; }
+a.tile .visit { color: var(--accent); font-weight: 600; font-size: .9rem; transition: transform .2s; }
+a.tile:hover .visit { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) {
+  a.tile, a.tile .visit, a.tile img.page { transition: none; }
+  a.tile:hover, a.tile:focus-visible { transform: none; }
+  a.tile:hover img.page:not(.mock) { object-position: top; }
+}
 /* The empty-state line spans the whole grid. */
 .tiles > p { grid-column: 1 / -1; margin: 0; }
-a.tile strong, a.tile small { padding: 0 1rem; overflow-wrap: anywhere; }
 .pricing { background: linear-gradient(120deg, color-mix(in srgb, var(--violet) 9%, var(--soft)), var(--soft)); border: 1px solid var(--line); border-radius: 18px; padding: clamp(1.5rem, 4vw, 2.25rem); }
 .pricing h2 { margin-top: 0; }
 .pricing p { color: var(--muted); margin: 0; max-width: 44rem; }

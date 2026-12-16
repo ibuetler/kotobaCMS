@@ -244,6 +244,10 @@ describe.skipIf(!url)('publishing (integration)', () => {
     // The landing page shows the opted-in site.
     const landing = await app.inject({ url: '/', headers: { host: 'kotobacms.test' } });
     expect(landing.body).toContain(`https://${HOST}/`);
+    // No screenshot yet: a mock-up in the site's colors inside a browser frame.
+    expect(landing.body).toContain('class="page mock"');
+    expect(landing.body).toContain(`<span>${HOST}</span>`);
+    expect(landing.body).toContain('Visit site');
     expect((await root.get('/api/admin/publishing')).json().certificatesLast7Days).toBe(1);
 
     // Hidden by the superadmin: gone from the landing page.

@@ -34,11 +34,69 @@ function showcaseWhere(siteId?: string) {
   );
 }
 
-/** A flat placeholder in the site's primary color while there is no screenshot. */
-function placeholder(color: string | undefined): string {
-  const fill = color && HEX_RE.test(color) ? color : '#c2410c';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10"><rect width="16" height="10" fill="${fill}"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+type Colors = Record<string, string> | undefined;
+
+/** A palette color, or the fallback when it is missing or not a plain hex value. */
+const color = (p: Colors, key: string, fallback: string) => {
+  const c = p?.[key];
+  return c && HEX_RE.test(c) ? c : fallback;
+};
+
+const svgData = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+
+/** A mock-up of a page in the site's own colors while there is no screenshot yet. */
+export function placeholder(p: Colors): string {
+  const bg = color(p, 'bg', '#fbf7f4');
+  const surface = color(p, 'surface', '#ffffff');
+  const text = color(p, 'text', '#1f2937');
+  const muted = color(p, 'muted', '#6b7280');
+  const border = color(p, 'border', '#e5e7eb');
+  const primary = color(p, 'primary', '#c2410c');
+  const accent = color(p, 'accent', primary);
+  const card = (x: number) =>
+    `<rect x="${x}" y="262" width="176" height="112" rx="10" fill="${surface}" stroke="${border}"/>` +
+    `<rect x="${x + 16}" y="280" width="28" height="28" rx="7" fill="${accent}" opacity=".85"/>` +
+    `<rect x="${x + 16}" y="322" width="120" height="9" rx="4.5" fill="${text}" opacity=".8"/>` +
+    `<rect x="${x + 16}" y="340" width="140" height="7" rx="3.5" fill="${muted}" opacity=".6"/>` +
+    `<rect x="${x + 16}" y="354" width="96" height="7" rx="3.5" fill="${muted}" opacity=".6"/>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="${primary}" stop-opacity=".22"/>` +
+    `<stop offset="1" stop-color="${accent}" stop-opacity=".08"/></linearGradient></defs>` +
+    `<rect width="640" height="400" fill="${bg}"/>` +
+    `<rect width="640" height="236" fill="url(#g)"/>` +
+    `<rect width="640" height="52" fill="${surface}"/><rect y="52" width="640" height="1" fill="${border}"/>` +
+    `<circle cx="38" cy="26" r="11" fill="${primary}"/>` +
+    `<rect x="58" y="21" width="92" height="10" rx="5" fill="${text}" opacity=".85"/>` +
+    [420, 478, 536]
+      .map(
+        (x) => `<rect x="${x}" y="22" width="44" height="8" rx="4" fill="${muted}" opacity=".7"/>`,
+      )
+      .join('') +
+    `<rect x="40" y="96" width="330" height="22" rx="11" fill="${text}"/>` +
+    `<rect x="40" y="128" width="250" height="22" rx="11" fill="${text}"/>` +
+    `<rect x="40" y="166" width="300" height="9" rx="4.5" fill="${muted}" opacity=".8"/>` +
+    `<rect x="40" y="182" width="230" height="9" rx="4.5" fill="${muted}" opacity=".8"/>` +
+    `<rect x="40" y="204" width="112" height="30" rx="15" fill="${primary}"/>` +
+    `<circle cx="520" cy="150" r="74" fill="${accent}" opacity=".28"/>` +
+    `<circle cx="566" cy="110" r="38" fill="${primary}" opacity=".35"/>` +
+    card(40) +
+    card(232) +
+    card(424) +
+    `</svg>`;
+  return svgData(svg);
+}
+
+/** The site's main colors as a row of dots. */
+export function swatches(p: Colors): string {
+  const dots = ['primary', 'accent', 'text', 'bg']
+    .map((key, i) => {
+      const fill = color(p, key, '#888888');
+      return `<circle cx="${9 + i * 20}" cy="9" r="7.5" fill="${fill}" stroke="#8884" stroke-width="1.5"/>`;
+    })
+    .join('');
+  return svgData(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 78 18">${dots}</svg>`);
 }
 
 /** Server-rendered product page on BASE_DOMAIN with showcase tiles (REQUIREMENT.md §4.1). */
@@ -82,6 +140,7 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
       .select({
         id: sites.id,
         name: sites.name,
+        description: sites.description,
         palette: sites.palette,
         thumbnailAt: sites.thumbnailAt,
         hostname: hostnames.hostname,
@@ -142,19 +201,39 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
                         rel="noopener"
                         target="_blank"
                       >
-                        <img
-                          src="${
-                            s.thumbnailAt
-                              ? `/showcase/${s.id}.webp?v=${s.thumbnailAt.getTime()}`
-                              : placeholder(s.palette.light.primary)
-                          }"
-                          alt=""
-                          width="640"
-                          height="400"
-                          loading="lazy"
-                        />
-                        <strong>${s.name}</strong>
-                        <small class="muted">${s.hostname}</small>
+                        <div class="shot">
+                          <div class="bar" aria-hidden="true">
+                            <i></i><i></i><i></i><span>${s.hostname}</span>
+                          </div>
+                          <div class="frame">
+                            <img
+                              class="${s.thumbnailAt ? 'page' : 'page mock'}"
+                              src="${
+                                s.thumbnailAt
+                                  ? `/showcase/${s.id}.webp?v=${s.thumbnailAt.getTime()}`
+                                  : placeholder(s.palette.light)
+                              }"
+                              alt=""
+                              width="640"
+                              height="400"
+                              loading="lazy"
+                            />
+                          </div>
+                        </div>
+                        <div class="info">
+                          <strong>${s.name}</strong>
+                          ${s.description ? html`<p>${s.description}</p>` : ''}
+                          <div class="foot">
+                            <img
+                              class="swatches"
+                              src="${swatches(s.palette.light)}"
+                              alt=""
+                              width="78"
+                              height="18"
+                            />
+                            <span class="visit">${tx('landing.showcase.visit')} →</span>
+                          </div>
+                        </div>
                       </a>`,
                   )
                 : html`<p class="muted">${tx('landing.showcase.empty')}</p>`

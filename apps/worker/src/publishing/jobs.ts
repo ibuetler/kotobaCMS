@@ -1,6 +1,6 @@
 import { promises as dns } from 'node:dns';
 import { connect } from 'node:tls';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   CERT_MAX_ATTEMPTS,
   hostnamesNeedingCertCheck,
@@ -43,6 +43,39 @@ export const tlsProbe: TlsProbe = (hostname) =>
 
 type Log = (level: string, msg: string, extra?: Record<string, unknown>) => void;
 
+/** A missing screenshot is retried at most this often (LAND-6). */
+export const THUMBNAIL_RETRY_MS = 60 * 60 * 1000;
+
+/**
+ * Showcased live sites without a screenshot: the publish-time job failed or ran
+ * before thumbnails existed. Attempts are throttled per site in `attempts`.
+ */
+export async function thumbnailsToCatchUp(
+  deps: Pick<PublishDeps, 'db' | 'now'>,
+  attempts: Map<string, number>,
+): Promise<string[]> {
+  const { sites } = schema;
+  const rows = await deps.db
+    .select({ id: sites.id })
+    .from(sites)
+    .where(
+      and(
+        eq(sites.status, 'live'),
+        isNotNull(sites.livePublishN),
+        isNull(sites.deletedAt),
+        isNull(sites.thumbnailAt),
+        eq(sites.showcaseOptIn, true),
+        eq(sites.showcaseHidden, false),
+      ),
+    );
+  const now = deps.now().getTime();
+  const due = rows
+    .map((r) => r.id)
+    .filter((id) => now - (attempts.get(id) ?? -Infinity) >= THUMBNAIL_RETRY_MS);
+  for (const id of due) attempts.set(id, now);
+  return due;
+}
+
 /**
  * Publishing jobs (M5): Traefik routes, the DNS queue, certificate checks and
  * thumbnails, plus their periodic schedules.
@@ -55,6 +88,7 @@ export async function registerPublishingJobs(opts: {
 }) {
   const { boss, deps, thumbnailer, log } = opts;
   const resolver = new dns.Resolver({ timeout: 5000, tries: 2 });
+  const thumbnailAttempts = new Map<string, number>();
 
   await boss.work(JOBS.traefikSync, { batchSize: 1 }, async () => {
     await syncTraefikRoutes(deps);
@@ -88,6 +122,11 @@ export async function registerPublishingJobs(opts: {
         { singletonKey: `cert:${hostnameId}` },
       );
     }
+    if (thumbnailer) {
+      for (const siteId of await thumbnailsToCatchUp(deps, thumbnailAttempts)) {
+        await deps.jobs.send(JOBS.thumbnail, { siteId }, { singletonKey: `thumb:${siteId}` });
+      }
+    }
   });
   await boss.schedule(JOBS.publishingTick, '*/5 * * * *', {});
 
@@ -96,7 +135,12 @@ export async function registerPublishingJobs(opts: {
     if (typeof siteId !== 'string' || !/^[0-9a-f-]{36}$/.test(siteId)) return;
     if (!thumbnailer) return;
     const started = Date.now();
-    await thumbnailer.render(siteId);
+    try {
+      await thumbnailer.render(siteId);
+    } catch (err) {
+      log('error', 'thumbnail failed', { siteId, err: (err as Error).message });
+      throw err;
+    }
     await deps.db
       .update(schema.sites)
       .set({ thumbnailAt: deps.now() })
