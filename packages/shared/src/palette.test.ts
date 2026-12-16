@@ -6,6 +6,7 @@ import {
   derivePalette,
   isPaletteVariant,
   paletteFromPreset,
+  parseThemeCss,
   themeCss,
   type PalettePreset,
 } from './palette.js';
@@ -58,5 +59,17 @@ describe('derivePalette', () => {
     expect(css).toContain('--color-on-primary:');
     expect(css).toContain('@media (prefers-color-scheme: dark)');
     expect(css.match(/--color-bg:/g)).toHaveLength(2);
+  });
+
+  it('reads the colors back from a generated theme.css only', () => {
+    const palette = derivePalette('#0369a1');
+    const css = themeCss(palette);
+    expect(parseThemeCss(css)).toEqual(palette);
+    expect(parseThemeCss(css.replace('}', '  --extra: 1px;\n}'))).toBeNull();
+    expect(parseThemeCss(css.replace(palette.light.bg, '#123456'))).toEqual({
+      ...palette,
+      light: { ...palette.light, bg: '#123456' },
+    });
+    expect(parseThemeCss(':root { --color-bg: #fff; }')).toBeNull();
   });
 });

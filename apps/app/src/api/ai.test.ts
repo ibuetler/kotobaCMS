@@ -305,6 +305,16 @@ describe.skipIf(!url)('AI API (integration)', () => {
     expect((await c.get(`/api/sites/${id}`)).json().site.palette.presetId).toBe('ocean');
     expect((await c.get(`/api/sites/${id}/design`)).json()).toEqual({ customized: false });
 
+    // Undo and restore bring the remembered colors back with the file.
+    expect((await c.post(`/api/sites/${id}/undo`)).statusCode).toBe(200);
+    const undone = (await c.get(`/api/sites/${id}`)).json().site.palette;
+    expect(undone).toEqual({ presetId: null, ...derivePalette('#aa3300') });
+    expect((await c.get(`/api/sites/${id}/design`)).json()).toEqual({ customized: false });
+    const versions = (await c.get(`/api/sites/${id}/versions`)).json().versions;
+    const first = versions.at(-1).commit;
+    await c.post(`/api/sites/${id}/versions/${first}/restore`);
+    expect((await c.get(`/api/sites/${id}`)).json().site.palette.presetId).toBe('ocean');
+
     // Only for the site's members.
     const bob = await member('bob');
     expect((await bob.get(`/api/sites/${id}/design`)).statusCode).toBe(404);

@@ -423,7 +423,13 @@ export function EditorShell() {
         </div>
         {!template && (
           <div className="chat-body" hidden={panel !== 'design'}>
-            <DesignPanel site={site} subscribe={subscribe} onStarted={() => setPanel('chat')} />
+            <DesignPanel
+              // Undo or a color change elsewhere: start again from the site's colors.
+              key={JSON.stringify(site.palette)}
+              site={site}
+              subscribe={subscribe}
+              onStarted={() => setPanel('chat')}
+            />
           </div>
         )}
         {!template && (

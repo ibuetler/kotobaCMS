@@ -205,3 +205,26 @@ export function themeCss(p: Omit<Palette, 'presetId'>): string {
     '',
   ].join('\n');
 }
+
+/**
+ * The colors of a theme.css exactly as {@link themeCss} writes it; null for a file
+ * that was edited since (by hand or by the AI).
+ */
+export function parseThemeCss(css: string): Omit<Palette, 'presetId'> | null {
+  const read = (block: string | undefined): PaletteVariant | null => {
+    if (!block) return null;
+    const v = {} as PaletteVariant;
+    for (const k of PALETTE_KEYS) {
+      const name = k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      const m = new RegExp(`--color-${name}: (#[0-9a-f]{6});`).exec(block);
+      if (!m) return null;
+      v[k] = m[1]!;
+    }
+    return v;
+  };
+  const [light, dark] = css.split('@media (prefers-color-scheme: dark)');
+  const p = { light: read(light), dark: read(dark) };
+  if (!p.light || !p.dark) return null;
+  const parsed = { light: p.light, dark: p.dark };
+  return themeCss(parsed) === css ? parsed : null;
+}

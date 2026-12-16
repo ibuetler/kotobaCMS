@@ -37,6 +37,8 @@ import {
   EXTRA_LANGUAGES_MAX,
   SITE_LANGUAGES,
   languageInfo,
+  paletteFromPreset,
+  parseThemeCss,
   themeCss,
   type Palette,
 } from '@kotoba/shared';
@@ -400,8 +402,33 @@ export const aiRoutes: FastifyPluginAsync<{
     },
   );
 
-  const historyResult = (r: Awaited<ReturnType<AgentService['changeHistory']>>) => {
-    if (r.ok) return { commit: r.commit };
+  /**
+   * After undo or restore the colors follow theme.css again: when the file is one the
+   * platform generated, its palette becomes the site's (an edited file is left alone).
+   */
+  async function syncPalette(site: { id: string; palette: unknown }) {
+    const file = path.join(siteRepoDir(ctx.config.DATA_DIR, site.id), THEME_FILE);
+    const colors = parseThemeCss(await readFile(file, 'utf8').catch(() => ''));
+    if (!colors) return;
+    const current = site.palette as Palette;
+    if (themeCss(colors) === themeCss(current)) return;
+    const preset = catalog.presets.find((p) => themeCss(paletteFromPreset(p)) === themeCss(colors));
+    const palette: Palette = { presetId: preset?.id ?? null, ...colors };
+    await ctx.db
+      .update(schema.sites)
+      .set({ palette: palette as schema.SitePalette })
+      .where(eq(schema.sites.id, site.id));
+    await notifySiteEvent(ctx.db, site.id, { type: 'site.changed' });
+  }
+
+  const historyResult = async (
+    site: { id: string; palette: unknown },
+    r: Awaited<ReturnType<AgentService['changeHistory']>>,
+  ) => {
+    if (r.ok) {
+      if (r.commit) await syncPalette(site);
+      return { commit: r.commit };
+    }
     throw r.error === 'busy'
       ? new ApiError(409, 'site_busy', { by: null })
       : new ApiError(404, 'not_found');
@@ -409,7 +436,7 @@ export const aiRoutes: FastifyPluginAsync<{
 
   app.post<{ Params: { id: string } }>('/api/sites/:id/undo', async (req) => {
     const { user, target } = await memberSite(req);
-    return historyResult(await agent.changeHistory(user, target, { type: 'undo' }));
+    return historyResult(target.site, await agent.changeHistory(user, target, { type: 'undo' }));
   });
 
   app.post<{ Params: { id: string; commit: string } }>(
@@ -418,6 +445,7 @@ export const aiRoutes: FastifyPluginAsync<{
       const { user, target } = await memberSite(req);
       if (!COMMIT_RE.test(req.params.commit)) throw new ApiError(404, 'not_found');
       return historyResult(
+        target.site,
         await agent.changeHistory(user, target, { type: 'restore', commit: req.params.commit }),
       );
     },
