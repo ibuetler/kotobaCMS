@@ -262,6 +262,11 @@ export const sites = pgTable(
     /** Monthly token allowance set by the superadmin; null = the default (TOK-3). */
     tokenAllowance: integer('token_allowance'),
     /** Set on the workspace a superadmin uses to edit this starter template (TPL). */
+    /** Languages besides `contentLanguage`, each in its own folder (`en/`, `fr/`, …). */
+    extraLanguages: text('extra_languages')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     templateId: text('template_id'),
   },
   (t) => [index('sites_status_idx').on(t.status)],
@@ -349,7 +354,7 @@ export const hostnames = pgTable(
 // ---- M3: AI runs, chat, token ledger ------------------------------------------
 
 export const aiRunStatus = pgEnum('ai_run_status', ['running', 'completed', 'failed', 'cancelled']);
-export const aiRunKind = pgEnum('ai_run_kind', ['prompt', 'quick_action']);
+export const aiRunKind = pgEnum('ai_run_kind', ['prompt', 'quick_action', 'languages']);
 
 /** One AI agent run on a site (REQUIREMENT.md AI-7, AI-10). */
 export const aiRuns = pgTable(

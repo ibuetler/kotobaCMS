@@ -304,6 +304,7 @@ describe('createWebAccess', () => {
         hostnames: [],
         profile: 'blog',
         contentLanguage: 'en',
+        extraLanguages: [],
         description: null,
         palette: null,
       },

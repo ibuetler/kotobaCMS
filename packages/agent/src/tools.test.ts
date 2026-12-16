@@ -60,6 +60,7 @@ beforeEach(async () => {
       hostnames: ['s.example'],
       profile: 'blog',
       contentLanguage: 'en',
+      extraLanguages: [],
       description: null,
       palette: {},
     },

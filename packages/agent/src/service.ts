@@ -22,6 +22,7 @@ import {
 import type { AgentProvider, HistoryMessage } from './provider.js';
 import { ProviderError } from './provider.js';
 import type { PromptLibrary } from './prompts.js';
+import { languageRules } from './languages.js';
 import { runAgent, type RunOutcome } from './run.js';
 import type { Activity } from './tools.js';
 import { approvedMedia, createMediaAccess } from './media.js';
@@ -32,6 +33,9 @@ const { aiRuns, chatMessages, users } = schema;
 export const PROMPT_MAX_CHARS = 8000;
 /** Images a user may attach to one prompt (ED-5). */
 export const PROMPT_MAX_ATTACHMENTS = 6;
+export type RunKind = 'prompt' | 'quick_action' | 'languages';
+/** Language runs may take this many times the usual steps and time. */
+export const LANGUAGE_RUN_FACTOR = 3;
 const HISTORY_MESSAGES = 10;
 const HISTORY_CHARS = 2000;
 
@@ -215,7 +219,19 @@ export class AgentService {
   async start(
     user: SessionUser,
     target: SiteForRun,
-    input: { prompt?: string; quickActionId?: string; media?: string[] },
+    input: {
+      prompt?: string;
+      quickActionId?: string;
+      media?: string[];
+      /** A run the platform writes itself (adding or removing languages). */
+      task?: {
+        kind: 'languages';
+        prompt: string;
+        display: string;
+        /** Called when the run ends; `commit` is null when nothing was saved. */
+        onDone?: (commit: string | null) => Promise<void>;
+      };
+    },
   ): Promise<{ ok: true; runId: string } | { ok: false; error: StartError }> {
     const { ctx, provider, prompts } = this.deps;
     if (!provider) return { ok: false, error: { code: 'not_configured' } };
@@ -223,9 +239,13 @@ export class AgentService {
 
     let prompt: string;
     let display: string;
-    let kind: 'prompt' | 'quick_action' = 'prompt';
+    let kind: RunKind = 'prompt';
     let quickAction: string | null = null;
-    if (input.quickActionId) {
+    if (input.task) {
+      prompt = input.task.prompt;
+      display = input.task.display;
+      kind = input.task.kind;
+    } else if (input.quickActionId) {
       const qa = prompts.quickAction(input.quickActionId);
       if (!qa) return { ok: false, error: { code: 'unknown_action' } };
       prompt = qa.prompt;
@@ -330,11 +350,19 @@ export class AgentService {
     });
 
     const controller = new AbortController();
-    const done = this.execute({ user, target, runId, prompt, display, kind, controller }).catch(
-      (err: unknown) => {
-        ctx.log.error({ err, runId }, 'agent run crashed');
-      },
-    );
+    const onDone = input.task?.onDone;
+    const done = this.execute({
+      user,
+      target,
+      runId,
+      prompt,
+      display,
+      kind,
+      controller,
+      onDone,
+    }).catch((err: unknown) => {
+      ctx.log.error({ err, runId }, 'agent run crashed');
+    });
     this.active.set(siteId, { runId, controller, done });
     void done.finally(() => {
       if (this.active.get(siteId)?.runId === runId) this.active.delete(siteId);
@@ -476,6 +504,9 @@ export class AgentService {
       `Content language: ${site.contentLanguage}`,
       site.description ? `Description: ${site.description}` : null,
       profilePrompt ? `\n${profilePrompt}` : null,
+      site.extraLanguages.length
+        ? `\n${languageRules(site.contentLanguage, site.extraLanguages)}`
+        : null,
     ]
       .filter(Boolean)
       .join('\n');
@@ -487,16 +518,19 @@ export class AgentService {
     runId: string;
     prompt: string;
     display: string;
-    kind: 'prompt' | 'quick_action';
+    kind: RunKind;
     controller: AbortController;
+    onDone?: (commit: string | null) => Promise<void>;
   }): Promise<void> {
     const { ctx, provider, prompts, events } = this.deps;
     const { user, target, runId, controller } = args;
     const siteId = target.site.id;
     const dir = siteRepoDir(ctx.config.DATA_DIR, siteId);
+    // Translating a whole site writes every page again: give it more room.
+    const budget = args.kind === 'languages' ? LANGUAGE_RUN_FACTOR : 1;
     const timeout = setTimeout(
       () => controller.abort(new Error('timeout')),
-      ctx.config.AI_RUN_TIMEOUT_SECONDS * 1000,
+      ctx.config.AI_RUN_TIMEOUT_SECONDS * 1000 * budget,
     );
     const started = Date.now();
 
@@ -509,7 +543,7 @@ export class AgentService {
         system: [prompts.system, this.siteContext(target)],
         history: await this.history(siteId, runId),
         prompt: args.prompt,
-        maxSteps: ctx.config.AI_MAX_STEPS,
+        maxSteps: ctx.config.AI_MAX_STEPS * budget,
         signal: controller.signal,
         tools: {
           root: dir,
@@ -534,6 +568,7 @@ export class AgentService {
             hostnames: target.hostname ? [target.hostname] : [],
             profile: target.site.profile,
             contentLanguage: target.site.contentLanguage,
+            extraLanguages: target.site.extraLanguages,
             description: target.site.description,
             palette: target.site.palette,
           },
@@ -600,6 +635,9 @@ export class AgentService {
         finishedAt: ctx.now(),
       })
       .where(eq(aiRuns.id, runId));
+    await args.onDone?.(commit).catch((err: unknown) => {
+      ctx.log.error({ err, runId }, 'run follow-up failed');
+    });
     await recordUsage(
       { db: ctx.db, config: ctx.config, mailer: ctx.mailer, log: ctx.log, now: ctx.now() },
       {

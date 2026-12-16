@@ -172,6 +172,8 @@ export interface SiteDetail extends SiteSummary {
   template: { id: string; name: string } | null;
   palette: Palette;
   contentLanguage: string;
+  /** Further languages, each in its own folder. */
+  extraLanguages: string[];
   description: string | null;
   createdAt: string;
 }

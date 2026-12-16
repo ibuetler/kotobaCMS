@@ -26,6 +26,7 @@ describe.skipIf(!url)('AI API (integration)', () => {
   let mailer: MemoryMailer;
   let dataDir: string;
   let script: (p: string) => FakeStep[];
+  let provider: FakeProvider;
 
   beforeAll(async () => {
     database = await createTestDatabase(url!);
@@ -54,7 +55,7 @@ describe.skipIf(!url)('AI API (integration)', () => {
       database,
       editorDist: '/nonexistent',
       mailer,
-      agentProvider: new FakeProvider((p) => script(p)),
+      agentProvider: (provider = new FakeProvider((p) => script(p))),
     });
   });
 
@@ -125,6 +126,88 @@ describe.skipIf(!url)('AI API (integration)', () => {
     expect((await c.get(`/api/sites/${id}/versions`)).json().versions[0].summary).toBe(
       'Restore: Add a hello page',
     );
+  });
+
+  it('adds and removes languages through an AI run with standing rules', async () => {
+    const { c, id } = await withSite();
+    const prompts: string[] = [];
+    script = (p) => {
+      prompts.push(p);
+      return [
+        {
+          toolCalls: [
+            {
+              name: 'write_file',
+              input: { path: 'de/index.html', content: `<h1>Hallo ${prompts.length}</h1>` },
+            },
+          ],
+        },
+        { text: 'Translated.' },
+      ];
+    };
+    const bad = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['en'] });
+    expect(bad.json()).toMatchObject({ error: 'invalid_input', field: 'languages' });
+    expect(
+      (await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['xx'] })).statusCode,
+    ).toBe(400);
+    expect((await c.post(`/api/sites/${id}/languages/check`, {})).json()).toMatchObject({
+      error: 'no_languages',
+    });
+
+    const res = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de', 'fr'] });
+    expect(res.statusCode).toBe(202);
+    expect(res.json().languages).toEqual(['de', 'fr']);
+    await app.agent.settle(id);
+    expect(prompts[0]).toContain('German (de), French (fr)');
+    expect(prompts[0]).toContain('`de/`');
+    expect((await c.get(`/api/sites/${id}`)).json().site.extraLanguages).toEqual(['de', 'fr']);
+    const chat = (await c.get(`/api/sites/${id}/chat`)).json();
+    expect(chat.messages[0].content).toBe('Add languages: Deutsch, Français');
+    expect((await c.get(`/api/sites/${id}/versions`)).json().versions[0].kind).toBe('languages');
+
+    // Later prompts carry the rules for every language version.
+    await c.post(`/api/sites/${id}/runs`, { prompt: 'Add a contact page' });
+    await app.agent.settle(id);
+    const context = provider.calls.at(-1)!.system[1]!;
+    expect(context).toContain('This site is multilingual');
+    expect(context).toContain('EN | DE | FR');
+
+    // Removing one language; unchanged input starts nothing.
+    const removed = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de'] });
+    expect(removed.statusCode).toBe(202);
+    await app.agent.settle(id);
+    expect(prompts.at(-1)).toContain('Remove the French (fr) version');
+    const same = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de'] });
+    expect(same.json()).toEqual({ languages: ['de'], runId: null });
+    expect((await c.post(`/api/sites/${id}/languages/check`, {})).statusCode).toBe(202);
+    await app.agent.settle(id);
+    expect(prompts.at(-1)).toContain('Check that every language version');
+
+    // Other members of the platform cannot touch the site.
+    const bob = await member('bob');
+    expect((await bob.req('PUT', `/api/sites/${id}/languages`, { languages: [] })).statusCode).toBe(
+      404,
+    );
+  });
+
+  it('puts the languages back when the translation run saves nothing', async () => {
+    const { c, id } = await withSite();
+    script = () => [{ text: 'Sorry, I could not do that.' }];
+    expect(
+      (await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['it'] })).statusCode,
+    ).toBe(202);
+    await app.agent.settle(id);
+    expect((await c.get(`/api/sites/${id}`)).json().site.extraLanguages).toEqual([]);
+  });
+
+  it('puts the languages back when the run cannot start', async () => {
+    const { c, id } = await withSite();
+    script = () => [{ text: 'slow', delayMs: 300 }];
+    await c.post(`/api/sites/${id}/runs`, { prompt: 'first' });
+    const res = await c.req('PUT', `/api/sites/${id}/languages`, { languages: ['de'] });
+    expect(res.json()).toMatchObject({ error: 'site_busy' });
+    await app.agent.settle(id);
+    expect((await c.get(`/api/sites/${id}`)).json().site.extraLanguages).toEqual([]);
   });
 
   it('maps run errors to API errors', async () => {

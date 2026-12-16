@@ -23,6 +23,8 @@ export interface SiteInfo {
   hostnames: string[];
   profile: string;
   contentLanguage: string;
+  /** Further languages, each in its own folder (`en/`, `fr/`, …). */
+  extraLanguages: string[];
   description: string | null;
   palette: unknown;
 }

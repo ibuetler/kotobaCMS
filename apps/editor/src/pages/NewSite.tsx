@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { derivePalette, t, type MessageKey, type Palette } from '@kotoba/shared';
+import { derivePalette, SITE_LANGUAGES, t, type MessageKey, type Palette } from '@kotoba/shared';
 import { ApiError, api, type Catalog, type LabelCheck, type SiteDetail } from '../api';
 import { useSession } from '../session';
 import { Button, Field, Notice, errorText } from '../ui';
@@ -18,18 +18,7 @@ const FIELD_STEP: Record<string, Step> = {
   contentLanguage: 'details',
 };
 
-const LANGUAGES: [string, string][] = [
-  ['en', 'English'],
-  ['de', 'Deutsch'],
-  ['fr', 'Français'],
-  ['it', 'Italiano'],
-  ['es', 'Español'],
-  ['pt', 'Português'],
-  ['nl', 'Nederlands'],
-  ['pl', 'Polski'],
-  ['sv', 'Svenska'],
-  ['ja', '日本語'],
-];
+const LANGUAGES: [string, string][] = SITE_LANGUAGES.map((l) => [l.code, l.name]);
 
 function defaultLanguage(): string {
   const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();

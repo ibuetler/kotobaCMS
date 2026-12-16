@@ -6,6 +6,8 @@ import {
   listVersions,
   globalUsage,
   loadSettings,
+  notifySiteEvent,
+  schema,
   siteQuota,
   siteRepoDir,
   versionDiff,
@@ -14,10 +16,15 @@ import {
 import {
   PROMPT_MAX_ATTACHMENTS,
   PROMPT_MAX_CHARS,
+  languageChangePrompt,
+  languageSyncPrompt,
   type AgentService,
   type SiteEvent,
+  type StartError,
   type SiteEvents,
 } from '@kotoba/agent';
+import { eq } from 'drizzle-orm';
+import { EXTRA_LANGUAGES_MAX, languageInfo } from '@kotoba/shared';
 import { ApiError, parseBody, requireUser } from './http.js';
 
 const runSchema = z.union([
@@ -29,6 +36,10 @@ const runSchema = z.union([
     .strict(),
   z.object({ quickAction: z.string().max(40) }).strict(),
 ]);
+
+const languagesSchema = z
+  .object({ languages: z.array(z.string().max(10)).max(EXTRA_LANGUAGES_MAX) })
+  .strict();
 
 const HEARTBEAT_MS = 20_000;
 /** Streams end after this long; EventSource reconnects and the session is checked again. */
@@ -91,12 +102,91 @@ export const aiRoutes: FastifyPluginAsync<{
         : { quickActionId: body.quickAction },
     );
     if (result.ok) return reply.code(202).send({ runId: result.runId });
-    switch (result.error.code) {
+    return startFailed(result.error);
+  });
+
+  /** Further languages (multilingual sites): the AI adds or removes the versions. */
+  app.put<{ Params: { id: string } }>('/api/sites/:id/languages', async (req, reply) => {
+    const { user, found, target } = await memberSite(req);
+    const { site } = found;
+    if (found.role === 'editor') throw new ApiError(403, 'owner_only');
+    if (site.templateId) throw new ApiError(409, 'template_site');
+    const { languages } = parseBody(languagesSchema, req.body);
+    const next = [...new Set(languages)];
+    if (next.some((c) => c === site.contentLanguage || !languageInfo(c))) {
+      throw new ApiError(400, 'invalid_input', { field: 'languages' });
+    }
+    const added = next.filter((c) => !site.extraLanguages.includes(c));
+    const removed = site.extraLanguages.filter((c) => !next.includes(c));
+    if (!added.length && !removed.length) {
+      return reply.send({ languages: site.extraLanguages, runId: null });
+    }
+    const names = (codes: string[]) => codes.map((c) => languageInfo(c)!.name).join(', ');
+    const display = [
+      added.length ? `Add ${added.length === 1 ? 'language' : 'languages'}: ${names(added)}` : null,
+      removed.length
+        ? `Remove ${removed.length === 1 ? 'language' : 'languages'}: ${names(removed)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    // Saved first, so the run sees the new rules; put back if it cannot start.
+    await setLanguages(site.id, next);
+    const result = await agent.start(
+      user,
+      { ...target, site: { ...site, extraLanguages: next } },
+      {
+        task: {
+          kind: 'languages',
+          display,
+          prompt: languageChangePrompt({ main: site.contentLanguage, added, removed }),
+          // Nothing translated (failed, stopped or no changes): the old languages apply.
+          onDone: async (commit) => {
+            if (commit) return;
+            await setLanguages(site.id, site.extraLanguages);
+            await notifySiteEvent(ctx.db, site.id, { type: 'site.changed' });
+          },
+        },
+      },
+    );
+    if (!result.ok) {
+      await setLanguages(site.id, site.extraLanguages);
+      return startFailed(result.error);
+    }
+    await notifySiteEvent(ctx.db, site.id, { type: 'site.changed' });
+    return reply.code(202).send({ languages: next, runId: result.runId });
+  });
+
+  /** Lets the AI complete missing or outdated translations. */
+  app.post<{ Params: { id: string } }>('/api/sites/:id/languages/check', async (req, reply) => {
+    const { user, found, target } = await memberSite(req);
+    const { site } = found;
+    if (!site.extraLanguages.length) throw new ApiError(409, 'no_languages');
+    const result = await agent.start(user, target, {
+      task: {
+        kind: 'languages',
+        display: 'Check all language versions',
+        prompt: languageSyncPrompt(site.contentLanguage, site.extraLanguages),
+      },
+    });
+    if (!result.ok) return startFailed(result.error);
+    return reply.code(202).send({ runId: result.runId });
+  });
+
+  async function setLanguages(siteId: string, languages: string[]) {
+    await ctx.db
+      .update(schema.sites)
+      .set({ extraLanguages: languages })
+      .where(eq(schema.sites.id, siteId));
+  }
+
+  async function startFailed(error: StartError): Promise<never> {
+    switch (error.code) {
       case 'not_configured':
         throw new ApiError(503, 'ai_not_configured');
       case 'busy':
         throw new ApiError(409, 'site_busy', {
-          by: result.error.running?.user?.username ?? null,
+          by: error.running?.user?.username ?? null,
         });
       case 'banned':
         throw new ApiError(400, 'prompt_banned');
@@ -115,7 +205,7 @@ export const aiRoutes: FastifyPluginAsync<{
       default:
         throw new ApiError(400, 'invalid_input', { field: 'prompt' });
     }
-  });
+  }
 
   app.post<{ Params: { id: string; runId: string } }>(
     '/api/sites/:id/runs/:runId/cancel',

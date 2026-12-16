@@ -59,6 +59,7 @@ function siteDetail(
     profile: site.profile,
     palette: site.palette,
     contentLanguage: site.contentLanguage,
+    extraLanguages: site.extraLanguages,
     description: site.description,
     hostname,
     role,
