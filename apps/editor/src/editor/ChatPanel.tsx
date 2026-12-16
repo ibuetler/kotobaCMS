@@ -425,15 +425,22 @@ export function ChatPanel({
         {aiOpen && (
           <div className="quick-actions" role="group" aria-label={t('editor.quickActions')}>
             {state.quickActions.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                className="btn small"
-                disabled={busy}
-                onClick={() => void run({ quickAction: q.id })}
-              >
-                {q.title}
-              </button>
+              <span key={q.id} className="tip-wrap">
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={busy}
+                  aria-describedby={q.description ? `qa-tip-${q.id}` : undefined}
+                  onClick={() => void run({ quickAction: q.id })}
+                >
+                  {q.title}
+                </button>
+                {q.description && (
+                  <span role="tooltip" id={`qa-tip-${q.id}`} className="tip">
+                    <strong>{q.title}</strong> {q.description}
+                  </span>
+                )}
+              </span>
             ))}
           </div>
         )}

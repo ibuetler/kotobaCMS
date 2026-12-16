@@ -4,6 +4,8 @@ import path from 'node:path';
 export interface QuickAction {
   id: string;
   title: string;
+  /** One or two plain sentences for the button's tooltip. */
+  description: string;
   order: number;
   prompt: string;
 }
@@ -48,6 +50,7 @@ export class PromptLibrary {
         return {
           id: f.replace(/\.md$/, ''),
           title: meta.title ?? f.replace(/\.md$/, ''),
+          description: meta.description ?? '',
           order: Number(meta.order ?? 100),
           prompt: body,
         };

@@ -173,7 +173,11 @@ export class AgentService {
   }
 
   get quickActions() {
-    return this.deps.prompts.quickActions.map(({ id, title }) => ({ id, title }));
+    return this.deps.prompts.quickActions.map(({ id, title, description }) => ({
+      id,
+      title,
+      description,
+    }));
   }
 
   async running(siteId: string): Promise<RunningInfo | null> {

@@ -216,7 +216,7 @@ export interface RunningInfo {
 export interface ChatState {
   messages: ChatMessage[];
   running: RunningInfo | null;
-  quickActions: { id: string; title: string }[];
+  quickActions: { id: string; title: string; description: string }[];
   aiConfigured: boolean;
   tokens: TokenStatus;
 }

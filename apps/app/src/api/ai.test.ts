@@ -88,7 +88,8 @@ describe.skipIf(!url)('AI API (integration)', () => {
     const { c, id } = await withSite();
     const chat0 = (await c.get(`/api/sites/${id}/chat`)).json();
     expect(chat0).toMatchObject({ messages: [], running: null, aiConfigured: true });
-    expect(chat0.quickActions[0]).toEqual({ id: 'seo', title: 'Optimize SEO' });
+    expect(chat0.quickActions[0]).toMatchObject({ id: 'seo', title: 'Optimize SEO' });
+    expect(chat0.quickActions[0].description).toMatch(/search engines/);
 
     script = () => [
       {

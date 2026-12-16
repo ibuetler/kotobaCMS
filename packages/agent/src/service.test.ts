@@ -53,6 +53,8 @@ describe('prompt library', () => {
       'sitemap',
     ]);
     expect(prompts.quickAction('seo')?.title).toBe('Optimize SEO');
+    // Every button explains itself on hover.
+    for (const q of prompts.quickActions) expect(q.description.length).toBeGreaterThan(20);
     expect(prompts.profilePrompt('company')).toContain('Company website');
   });
 });
