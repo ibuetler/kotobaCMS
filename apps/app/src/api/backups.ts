@@ -120,7 +120,7 @@ export const backupRoutes: FastifyPluginAsync<{
       return reply
         .type('application/gzip')
         .header('Content-Length', size)
-        .header('Content-Disposition', `attachment; filename="${slug}-${day}.kotoba"`)
+        .header('Content-Disposition', `attachment; filename="${slug}-${day}.kotoba.tar.gz"`)
         .header('Cache-Control', 'private, no-store')
         .send(createReadStream(file));
     },

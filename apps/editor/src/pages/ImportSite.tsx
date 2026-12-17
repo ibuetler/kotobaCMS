@@ -74,7 +74,7 @@ export function ImportSite() {
             id={fileId}
             className="file-input"
             type="file"
-            accept=".kotoba,application/gzip"
+            accept=".gz,.tgz,.kotoba,application/gzip"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </div>

@@ -192,7 +192,7 @@ export const en = {
   'dashboard.importSite': 'Import a backup',
   'import.title': 'Import a backup',
   'import.explain':
-    'Turn a backup file (.kotoba) from this or another kotobaCMS into a new site. Its pages, history, images and colors come along; its members and contact form messages do not.',
+    'Turn a backup file (.kotoba.tar.gz) from this or another kotobaCMS into a new site. Its pages, history, images and colors come along; its members and contact form messages do not.',
   'import.file': 'Backup file',
   'import.name': 'Name (optional)',
   'import.nameHint': 'Leave empty to keep the name from the backup.',

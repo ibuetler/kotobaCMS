@@ -191,7 +191,7 @@ Triggered by "New site" (and automatically after first login when the user has n
 - MEM-3 All member changes are in the site's audit log.
 
 ### 4.12 Export and import (full backup)
-- EXP-1 Owners can download a **full backup archive** (`.kotoba` = tar.gz) containing: `manifest.json` (format version, platform version, site metadata, profile, palette, settings, members as emails+roles for reference only), the git history (`git bundle`), media originals + metadata, form definitions, chat history (optional checkbox), and a `SHA256SUMS` file. Generated asynchronously by the worker; download link emailed / shown, expires after 24 h.
+- EXP-1 Owners can download a **full backup archive** (`<site>-<date>.kotoba.tar.gz`, a plain tar.gz) containing: `manifest.json` (format version, platform version, site metadata, profile, palette, settings, members as emails+roles for reference only), the git history (`git bundle`), media originals + metadata, form definitions, chat history (optional checkbox), and a `SHA256SUMS` file. Generated asynchronously by the worker; download link emailed / shown, expires after 24 h.
 - EXP-2 Any verified user can **import** a backup as a **new site** (new hostname chosen in the import wizard), on this or another kotobaCMS instance.
 - EXP-3 Import is treated as **untrusted input**: checksum verification, archive size/entry limits, path traversal and symlink rejection, file-type allowlist, banned-word scan, image re-moderation, re-processing of all media variants. Imported sites start unpublished and need first-publish approval.
 - EXP-4 Static ZIP export is not required.

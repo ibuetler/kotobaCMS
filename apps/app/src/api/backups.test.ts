@@ -167,7 +167,7 @@ describe.skipIf(!url)('site backups (integration)', { timeout: 30_000 }, () => {
     const dl = await c.get(`/api/sites/${siteId}/exports/${exportId}/download`);
     expect(dl.statusCode).toBe(200);
     expect(dl.headers['content-disposition']).toBe(
-      'attachment; filename="alice-bakes-2026-12-16.kotoba"',
+      'attachment; filename="alice-bakes-2026-12-16.kotoba.tar.gz"',
     );
     return { c, siteId, mediaId, archive: dl.rawPayload };
   }
