@@ -1028,7 +1028,9 @@ a.btn {
   flex-wrap: wrap;
 }
 .page.wide {
-  max-width: 64rem;
+  /* Admin pages: tables use the whole window. */
+  max-width: none;
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
 }
 .queue {
   list-style: none;
@@ -1974,11 +1976,12 @@ a.stat:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
-  max-width: 28rem;
+  min-width: 16rem;
 }
 .detail-badge {
   display: inline-flex;
   max-width: 100%;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 1rem;
   font-size: 0.75rem;
@@ -1993,6 +1996,7 @@ a.stat:hover {
   white-space: nowrap;
 }
 .detail-badge .v {
+  min-width: 0;
   padding: 0.05rem 0.5rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow-wrap: anywhere;
@@ -2525,4 +2529,7 @@ a.stat:hover {
 }
 .import-form .file-input {
   max-width: 100%;
+}
+.audit-table td:first-child {
+  white-space: nowrap;
 }
