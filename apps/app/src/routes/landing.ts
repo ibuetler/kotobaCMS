@@ -100,13 +100,14 @@ export function swatches(p: Colors): string {
 }
 
 /**
- * The two marks every kotobaCMS header shows: the wordmark leads to this website,
- * "Sites" to the app (the editor shows the same pair).
+ * The two marks every kotobaCMS header shows: kotobaCMS leads to this website,
+ * kotobaSites to the app. The mark of the side you are on is in full colour
+ * (the app shows the same pair, with kotobaSites highlighted).
  */
 const brandPair = (appOrigin: string) => html`
   <span class="brand-pair">
-    <a class="brand" href="/">kotoba<span>CMS</span></a>
-    <a class="brand-app" href="${appOrigin}/">${tx('nav.sites')}</a>
+    <a class="brand is-current" href="/">kotoba<span>CMS</span></a>
+    <a class="brand brand-app" href="${appOrigin}/">kotoba<span>Sites</span></a>
   </span>
 `;
 

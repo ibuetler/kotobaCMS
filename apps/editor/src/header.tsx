@@ -101,8 +101,9 @@ function Menu({
 }
 
 /**
- * The two marks every kotobaCMS header shows: the wordmark leads to the public
- * website, "Sites" to this app's dashboard (the landing page shows the same pair).
+ * The two marks every kotobaCMS header shows: kotobaCMS leads to the public website,
+ * kotobaSites to this app's dashboard. The mark of the side you are on (here
+ * kotobaSites) is in full colour; the landing page highlights kotobaCMS.
  */
 export function BrandPair() {
   return (
@@ -110,8 +111,8 @@ export function BrandPair() {
       <a className="brand" href={`${landingOrigin()}/`}>
         kotoba<span>CMS</span>
       </a>
-      <Link className="brand-app" to="/">
-        {t('nav.sites')}
+      <Link className="brand brand-app is-current" to="/">
+        kotoba<span>Sites</span>
       </Link>
     </span>
   );
