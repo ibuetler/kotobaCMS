@@ -2564,3 +2564,35 @@ a.stat:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Header marks: kotobaCMS → the public website, Sites → this app (same as the landing page) */
+.brand-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.brand-app {
+  padding-left: 0.85rem;
+  border-left: 1px solid var(--line);
+  font-size: 1.15rem;
+  font-weight: 650;
+  text-decoration: none;
+  color: var(--muted);
+}
+.brand-app:hover,
+.brand-app:focus-visible,
+.brand-app[aria-current='page'] {
+  color: var(--accent);
+}
+.auth-page .brand-app {
+  font-size: 1.1rem;
+}
+@media (max-width: 480px) {
+  .brand-pair {
+    gap: 0.6rem;
+  }
+  .brand-app {
+    padding-left: 0.6rem;
+    font-size: 1rem;
+  }
+}

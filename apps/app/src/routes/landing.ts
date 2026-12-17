@@ -99,6 +99,17 @@ export function swatches(p: Colors): string {
   return svgData(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 78 18">${dots}</svg>`);
 }
 
+/**
+ * The two marks every kotobaCMS header shows: the wordmark leads to this website,
+ * "Sites" to the app (the editor shows the same pair).
+ */
+const brandPair = (appOrigin: string) => html`
+  <span class="brand-pair">
+    <a class="brand" href="/">kotoba<span>CMS</span></a>
+    <a class="brand-app" href="${appOrigin}/">${tx('nav.sites')}</a>
+  </span>
+`;
+
 /** Server-rendered product page on BASE_DOMAIN with showcase tiles (REQUIREMENT.md §4.1). */
 export const landingRoutes: FastifyPluginAsync<Opts> = async (
   app,
@@ -115,7 +126,7 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
       }
       const body = html`
         <header class="top">
-          <a class="brand" href="/">kotoba<span>CMS</span></a>
+          ${brandPair(config.appOrigin)}
           <div class="tools">${themeToggle()}</div>
         </header>
         <main class="legal">${new Html(renderMarkdown(source))}</main>
@@ -160,7 +171,7 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
     });
     const body = html`
       <header class="top">
-        <a class="brand" href="/">kotoba<span>CMS</span></a>
+        ${brandPair(config.appOrigin)}
         <div class="tools">
           ${themeToggle()}
           <a class="btn small" href="${config.appOrigin}/login">${tx('landing.cta.login')}</a>

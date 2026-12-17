@@ -7,7 +7,7 @@ import { ThemeToggle } from './theme';
 type IconKind = 'profile' | 'grid';
 
 /** The public kotobaCMS website: the base domain of this app's `app.` host. */
-const landingOrigin = () =>
+export const landingOrigin = () =>
   `${window.location.protocol}//${window.location.host.replace(/^app\./, '')}`;
 
 export function Icon({ kind }: { kind: IconKind }) {
@@ -100,6 +100,23 @@ function Menu({
   );
 }
 
+/**
+ * The two marks every kotobaCMS header shows: the wordmark leads to the public
+ * website, "Sites" to this app's dashboard (the landing page shows the same pair).
+ */
+export function BrandPair() {
+  return (
+    <span className="brand-pair">
+      <a className="brand" href={`${landingOrigin()}/`}>
+        kotoba<span>CMS</span>
+      </a>
+      <Link className="brand-app" to="/">
+        {t('nav.sites')}
+      </Link>
+    </span>
+  );
+}
+
 const ADMIN_TABS = [
   'overview',
   'queue',
@@ -135,9 +152,7 @@ export function Header() {
 
   return (
     <header className="bar">
-      <Link className="brand" to="/">
-        kotoba<span>CMS</span>
-      </Link>
+      <BrandPair />
       <div className="header-actions">
         <ThemeToggle />
         {user?.isSuperadmin && (

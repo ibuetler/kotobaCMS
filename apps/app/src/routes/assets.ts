@@ -42,6 +42,9 @@ header.top .tools { display: flex; align-items: center; gap: .6rem; }
 .brand { font-weight: 700; font-size: 1.3rem; letter-spacing: -.5px; text-decoration: none; color: var(--fg); }
 .brand span { color: var(--accent); }
 .brand:hover { color: var(--fg); }
+.brand-pair { display: inline-flex; align-items: center; gap: .75rem; }
+.brand-app { padding-left: .75rem; border-left: 1px solid var(--line); font-weight: 650; font-size: 1.05rem; text-decoration: none; color: var(--muted); }
+.brand-app:hover, .brand-app:focus-visible { color: var(--accent); }
 footer.bottom { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1.5rem 0 2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
 footer.bottom nav { display: flex; gap: 1.25rem; }
 footer.bottom a { color: var(--muted); text-decoration: none; }
