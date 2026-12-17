@@ -7,7 +7,7 @@ import { Button, Notice, errorText, formatDate } from '../ui';
 
 function SiteTile({ site, owner }: { site: SiteSummary; owner?: string }) {
   return (
-    <li>
+    <li className="site-tile-item">
       <Link to={`/sites/${site.id}`} className="site-tile">
         <img src={`/api/sites/${site.id}/thumbnail.svg`} alt="" />
         <span className="site-tile-body">
@@ -25,6 +25,18 @@ function SiteTile({ site, owner }: { site: SiteSummary; owner?: string }) {
           </span>
         </span>
       </Link>
+      {site.status === 'live' && site.hostname && (
+        // Outside the tile's link: a link cannot contain another one.
+        <a
+          className="site-tile-live"
+          href={`https://${site.hostname}/`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={site.hostname}
+        >
+          {t('dashboard.viewLive')}
+        </a>
+      )}
     </li>
   );
 }

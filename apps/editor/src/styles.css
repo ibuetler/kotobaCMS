@@ -2537,3 +2537,30 @@ a.stat:hover {
 .audit-table td:first-child {
   white-space: nowrap;
 }
+
+/* Links to the published site */
+.site-title .live-link {
+  margin-left: 0.4rem;
+}
+.site-tile-item {
+  position: relative;
+}
+.site-tile-live {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  color: var(--fg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+}
+.site-tile-live:hover,
+.site-tile-live:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}

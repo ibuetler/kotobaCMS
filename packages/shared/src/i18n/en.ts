@@ -58,6 +58,8 @@ export const en = {
   'nav.requests': 'Feature requests',
   'nav.requestFeature': 'Request a feature',
   'nav.myRequests': 'My feature requests',
+  'nav.platform': 'kotobaCMS',
+  'nav.website': 'kotobaCMS website ↗',
   'requests.title': 'Feature requests',
   'requests.intro':
     'Missing something, or did the AI say it cannot do what you need? Tell us. The kotobaCMS team reads every request and answers here.',
@@ -190,6 +192,7 @@ export const en = {
   'dashboard.empty': 'You have no sites yet. Create your first one: it takes a minute.',
   'dashboard.newSite': 'New site',
   'dashboard.importSite': 'Import a backup',
+  'dashboard.viewLive': 'Live site ↗',
   'import.title': 'Import a backup',
   'import.explain':
     'Turn a backup file (.kotoba.tar.gz) from this or another kotobaCMS into a new site. Its pages, history, images and colors come along; its members and contact form messages do not.',
@@ -277,7 +280,8 @@ export const en = {
   'editor.path': 'Page',
   'editor.go': 'Go',
   'editor.reload': 'Reload',
-  'editor.openTab': 'Open in new tab',
+  'editor.openTab': 'Open draft in new tab',
+  'editor.viewLive': 'View live site ↗',
   'editor.viewport': 'Viewport',
   'editor.viewport.desktop': 'Desktop',
   'editor.viewport.tablet': 'Tablet',

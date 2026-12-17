@@ -326,6 +326,18 @@ export function EditorShell() {
                 {t(`site.status.${site.status}` as MessageKey)}
               </span>
             )}
+            {!template && publishing.publishing?.live && publishing.publishing.url && (
+              // The published site, as visitors see it (the preview shows the draft).
+              <a
+                className="btn small live-link"
+                href={publishing.publishing.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={publishing.publishing.hostname ?? undefined}
+              >
+                {t('editor.viewLive')}
+              </a>
+            )}
           </span>
           <form className="path-form" onSubmit={navigateTo}>
             <label className="visually-hidden" htmlFor="preview-path">

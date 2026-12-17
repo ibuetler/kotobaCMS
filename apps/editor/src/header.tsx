@@ -6,6 +6,10 @@ import { ThemeToggle } from './theme';
 
 type IconKind = 'profile' | 'grid';
 
+/** The public kotobaCMS website: the base domain of this app's `app.` host. */
+const landingOrigin = () =>
+  `${window.location.protocol}//${window.location.host.replace(/^app\./, '')}`;
+
 export function Icon({ kind }: { kind: IconKind }) {
   return (
     <svg
@@ -193,6 +197,21 @@ export function Header() {
               {t('nav.requestFeature')}
             </Link>
             <Link to="/requests#mine">{t('nav.myRequests')}</Link>
+          </div>
+          <div className="menu-group" role="group" aria-label={t('nav.platform')}>
+            <div className="menu-group-label">{t('nav.platform')}</div>
+            <a href={`${landingOrigin()}/`} target="_blank" rel="noopener noreferrer">
+              {t('nav.website')}
+            </a>
+            <a href={`${landingOrigin()}/privacy`} target="_blank" rel="noopener noreferrer">
+              {t('footer.privacy')}
+            </a>
+            <a href={`${landingOrigin()}/terms`} target="_blank" rel="noopener noreferrer">
+              {t('footer.terms')}
+            </a>
+            <a href={`${landingOrigin()}/imprint`} target="_blank" rel="noopener noreferrer">
+              {t('footer.imprint')}
+            </a>
           </div>
           <button
             type="button"
