@@ -67,6 +67,15 @@ export function createThumbnailer(opts: { chromiumPath: string; dataDir: string 
         // The container drops all capabilities, so Chromium's own sandbox cannot start.
         chromiumSandbox: false,
         args: ['--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--mute-audio'],
+        // The root file system is read-only; newer Chromium versions crash at start
+        // when they cannot create their config, cache and crash-report folders.
+        env: {
+          ...process.env,
+          HOME: '/tmp/chromium',
+          XDG_CONFIG_HOME: '/tmp/chromium/config',
+          XDG_CACHE_HOME: '/tmp/chromium/cache',
+          XDG_DATA_HOME: '/tmp/chromium/data',
+        },
       })
       .catch((err: unknown) => {
         browser = null;
