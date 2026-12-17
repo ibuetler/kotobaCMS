@@ -38,6 +38,11 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /**
+   * Optional host name customers may CNAME a `www.` custom domain to (DOM-2), e.g.
+   * sites.kotobacms.com. It must resolve to PUBLIC_IPV4/PUBLIC_IPV6; empty = A/AAAA only.
+   */
+  CUSTOM_DOMAIN_CNAME: optionalString,
 
   /** Traefik integration (REQUIREMENT.md §3.6). */
   TRAEFIK_ENTRYPOINT: z.string().trim().min(1).default('websecure'),

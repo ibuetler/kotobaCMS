@@ -2617,3 +2617,92 @@ a.stat:hover {
     font-size: 0.9rem;
   }
 }
+
+/* Domain tab (custom domains, REQUIREMENT.md §4.13) */
+.domain-panel {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+.domain-panel h3 {
+  margin: 0 0 0.5rem;
+}
+.domain-panel .field {
+  margin-bottom: 0.75rem;
+}
+.domain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.domain-list li {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+}
+.domain-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.badge.domain-ok {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.badge.domain-warn {
+  color: var(--warn, #f5b84b);
+  border-color: var(--warn, #f5b84b);
+}
+.badge.domain-off {
+  color: var(--muted);
+}
+.domain-dns {
+  margin: 0.75rem 0;
+}
+.dns-records {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+.dns-records th,
+.dns-records td {
+  text-align: left;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.dns-records code {
+  overflow-wrap: anywhere;
+}
+.dns-records tr.alternative td {
+  color: var(--muted);
+}
+.domain-problem {
+  margin: 0.3rem 0 0;
+  color: var(--warn, #f5b84b);
+  font-size: 0.9rem;
+}
+.admin-domain-list {
+  list-style: none;
+  margin: 0.4rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.admin-domain-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.request-note {
+  white-space: pre-wrap;
+}

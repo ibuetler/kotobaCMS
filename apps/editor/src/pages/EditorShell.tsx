@@ -20,6 +20,7 @@ import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
 import { PublishPanel, publishLabel, usePublishing } from '../editor/PublishPanel';
 import { TemplatePanel } from '../editor/TemplatePanel';
+import { DomainPanel } from '../editor/DomainPanel';
 import { BackupSite } from '../editor/BackupSite';
 import { DeleteSite } from '../editor/DeleteSite';
 import { DesignPanel } from '../editor/DesignPanel';
@@ -74,12 +75,16 @@ export function EditorShell() {
     | 'visitors'
     | 'members'
     | 'publish'
+    | 'domain'
     | 'backup'
     | 'template';
-  // Emails link here with ?panel=inbox (new messages) or ?panel=backup (backups).
+  // Emails link here with ?panel=inbox (new messages), ?panel=backup (backups) or
+  // ?panel=domain (custom domains).
   const [panel, setPanel] = useState<Panel>(() => {
     const wanted = new URLSearchParams(window.location.search).get('panel');
-    return wanted === 'inbox' || wanted === 'publish' || wanted === 'backup' ? wanted : 'chat';
+    return wanted === 'inbox' || wanted === 'publish' || wanted === 'backup' || wanted === 'domain'
+      ? wanted
+      : 'chat';
   });
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
@@ -274,6 +279,7 @@ export function EditorShell() {
         'visitors',
         'members',
         'publish',
+        'domain',
         // Backups are for owners (EXP-1).
         ...(site.role === 'editor' ? [] : (['backup'] as const)),
       ] as const);
@@ -447,7 +453,9 @@ export function EditorShell() {
                                 ? t('members.tab')
                                 : p === 'backup'
                                   ? t('backup.tab')
-                                  : t('publish.tab')}
+                                  : p === 'domain'
+                                    ? t('domain.tab')
+                                    : t('publish.tab')}
               {p === 'inbox' && unread > 0 && (
                 <span className="tab-count" aria-label={t('inbox.unreadCount', { count: unread })}>
                   {unread}
@@ -530,6 +538,16 @@ export function EditorShell() {
                 <div className="backup-panel">
                   <BackupSite siteId={site.id} />
                 </div>
+              )}
+            </div>
+            <div className="chat-body" hidden={panel !== 'domain'}>
+              {/* Mounted while shown: the domain state is loaded on opening. */}
+              {panel === 'domain' && (
+                <DomainPanel
+                  siteId={site.id}
+                  canEdit={site.role !== 'editor'}
+                  subscribe={subscribe}
+                />
               )}
             </div>
             <div className="chat-body" hidden={panel !== 'publish'}>

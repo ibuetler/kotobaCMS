@@ -20,6 +20,7 @@ import { accountRoutes } from './account.js';
 import { inboxRoutes } from './inbox.js';
 import { memberRoutes } from './members.js';
 import { backupRoutes } from './backups.js';
+import { domainRoutes } from './domains.js';
 import { siteRoutes } from './sites.js';
 import { aiRoutes } from './ai.js';
 import { siteDeletionRoutes } from './site-deletion.js';
@@ -125,6 +126,7 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(adminTemplateRoutes, { ctx, catalog, agent });
   await app.register(publishingRoutes, { ctx, jobs, agent });
   await app.register(adminPublishingRoutes, { ctx, jobs });
+  await app.register(domainRoutes, { ctx, jobs });
   await app.register(requestRoutes, { ctx });
   await app.register(inboxRoutes, { ctx, events });
   await app.register(memberRoutes, { ctx });

@@ -3,10 +3,11 @@
 A multi-tenant website builder you operate by prompting an AI: the site preview on the left, the
 prompt panel on the right. See [REQUIREMENT.md](REQUIREMENT.md) for the full specification.
 
-**Status:** milestone M5 (publishing): accounts with 2FA and passkeys, sites from four profiles,
-the AI editor with history, media library with image moderation, banned words, and publishing with
-approval, a DNS queue, certificates, live sites and showcase tiles. Token allowances (M6),
-collaboration and lifecycle (M7) and custom domains (M8) follow.
+**Status:** milestones M0–M8 of [REQUIREMENT.md](REQUIREMENT.md) §8 are built: accounts with 2FA and
+passkeys, sites from four profiles, the AI editor with history, media library with image
+moderation, banned words, publishing with approval, a DNS queue, certificates and showcase tiles,
+token allowances and the admin console (M6), members, contact forms, reports, backups and
+deletion (M7), and custom domains (M8). Payments, wildcard DNS and the other LATER items follow.
 
 To run it on a public server, follow [deploy/README.md](deploy/README.md).
 

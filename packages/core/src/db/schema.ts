@@ -354,10 +354,44 @@ export const hostnames = pgTable(
     certExpiresAt: timestamp('cert_expires_at', { withTimezone: true }),
     certError: text('cert_error'),
     activatedAt: timestamp('activated_at', { withTimezone: true }),
+    /** Custom domains (DOM-3): when the current verification began (7 days, then it stops). */
+    verifyStartedAt: timestamp('verify_started_at', { withTimezone: true }),
+    /** Failed DNS checks in a row, for the back-off between checks (DOM-3). */
+    dnsAttempts: integer('dns_attempts').notNull().default(0),
+    /** Active custom domains whose DNS stopped pointing here (DOM-6), since when. */
+    dnsFailingSince: timestamp('dns_failing_since', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('hostnames_site_idx').on(t.siteId)],
 );
+
+// ---- M8: custom domains -------------------------------------------------------
+
+export const domainEntitlementStatus = pgEnum('domain_entitlement_status', [
+  'requested',
+  'enabled',
+  'declined',
+  'ended',
+]);
+
+/**
+ * The custom-domain add-on of a site (DOM-1): an owner asks, a superadmin enables
+ * it after payment (or declines), and can end it again (DOM-5). One row per site.
+ */
+export const customDomainEntitlements = pgTable('custom_domain_entitlements', {
+  siteId: uuid('site_id')
+    .primaryKey()
+    .references(() => sites.id, { onDelete: 'cascade' }),
+  status: domainEntitlementStatus('status').notNull(),
+  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  /** The owner's note with the request (which domain, invoice details). */
+  message: text('message'),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  /** Why it was declined or ended, shown to the owners. */
+  reason: text('reason'),
+});
 
 // ---- M3: AI runs, chat, token ledger ------------------------------------------
 

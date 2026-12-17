@@ -13,6 +13,7 @@ import {
   purgeDeletedSites,
   sendAccountPurgeNotices,
   runCertCheck,
+  runCustomDomainChecks,
   runDnsChecks,
   schema,
   syncTraefikRoutes,
@@ -84,8 +85,8 @@ export async function thumbnailsToCatchUp(
 }
 
 /**
- * Publishing jobs (M5): Traefik routes, the DNS queue, certificate checks and
- * thumbnails, plus their periodic schedules.
+ * Publishing jobs (M5, M8): Traefik routes, the DNS queue, custom domains,
+ * certificate checks and thumbnails, plus their periodic schedules.
  */
 export async function registerPublishingJobs(opts: {
   boss: PgBoss;
@@ -97,6 +98,13 @@ export async function registerPublishingJobs(opts: {
   const resolver = new dns.Resolver({ timeout: 5000, tries: 2 });
   const thumbnailAttempts = new Map<string, number>();
 
+  /** Custom domains (DOM-3, DOM-6): verification with back-off and re-checks. */
+  const checkDomains = async (hostnameId?: string) => {
+    const r = await runCustomDomainChecks(deps, resolver, hostnameId);
+    if (r.activated.length || r.deactivated.length || r.gaveUp.length)
+      log('info', 'custom domains checked', { ...r });
+  };
+
   await boss.work(JOBS.traefikSync, { batchSize: 1 }, async () => {
     await syncTraefikRoutes(deps);
   });
@@ -105,6 +113,7 @@ export async function registerPublishingJobs(opts: {
     const id = typeof job?.data?.hostnameId === 'string' ? job.data.hostnameId : undefined;
     const activated = await runDnsChecks(deps, resolver, id);
     if (activated.length) log('info', 'hostnames activated', { hostnames: activated });
+    await checkDomains(id);
   });
 
   await boss.work<{ hostnameId?: unknown; attempt?: unknown }>(
@@ -122,6 +131,7 @@ export async function registerPublishingJobs(opts: {
   await boss.work(JOBS.publishingTick, { batchSize: 1 }, async () => {
     await syncTraefikRoutes(deps);
     await runDnsChecks(deps, resolver);
+    await checkDomains();
     for (const hostnameId of await hostnamesNeedingCertCheck(deps)) {
       await deps.jobs.send(
         JOBS.certCheck,

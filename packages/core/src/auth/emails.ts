@@ -330,4 +330,113 @@ export const emails = {
       [`Hi ${username},`, `Your site "${siteName}" is now live.`],
       { url, label: 'Visit the site' },
     ),
+
+  // ---- Custom domains (DOM-1..6) ------------------------------------------------
+
+  customDomainRequested: (
+    to: string,
+    username: string,
+    p: { siteName: string; requestedBy: string; message: string | null },
+    url: string,
+  ) =>
+    build(
+      to,
+      `Custom domain requested for "${p.siteName}"`,
+      [
+        `Hi ${username},`,
+        `${p.requestedBy} asks for the custom-domain add-on for "${p.siteName}".`,
+        ...(p.message ? [`Their note: ${p.message}`] : []),
+        'Enable it in the admin console once it is paid, or decline it with a reason.',
+      ],
+      { url, label: 'Open custom domains' },
+    ),
+
+  customDomainEnabled: (to: string, username: string, siteName: string, url: string) =>
+    build(
+      to,
+      `Custom domain enabled for "${siteName}"`,
+      [
+        `Hi ${username},`,
+        `"${siteName}" can now use your own domain.`,
+        'Add the domain in the editor (Domain tab); it shows the DNS records to create at your DNS provider.',
+      ],
+      { url, label: 'Add your domain' },
+    ),
+
+  customDomainDeclined: (
+    to: string,
+    username: string,
+    siteName: string,
+    reason: string,
+    url: string,
+  ) =>
+    build(
+      to,
+      `Custom domain for "${siteName}" not enabled`,
+      [
+        `Hi ${username},`,
+        `Your request for a custom domain for "${siteName}" was not enabled.`,
+        `Reason: ${reason}`,
+      ],
+      { url, label: 'Open the editor' },
+    ),
+
+  customDomainEnded: (
+    to: string,
+    username: string,
+    p: { siteName: string; reason: string; fallback: string | null },
+    url: string,
+  ) =>
+    build(
+      to,
+      `Custom domain for "${p.siteName}" ended`,
+      [
+        `Hi ${username},`,
+        `The custom-domain add-on of "${p.siteName}" has ended.`,
+        `Reason: ${p.reason}`,
+        p.fallback
+          ? `The site is served at ${p.fallback} again; you can remove the DNS records of your domain.`
+          : 'You can remove the DNS records of your domain.',
+      ],
+      { url, label: 'Open the editor' },
+    ),
+
+  customDomainLive: (to: string, username: string, siteName: string, url: string) =>
+    build(
+      to,
+      `"${siteName}" is live at your domain`,
+      [
+        `Hi ${username},`,
+        `Your domain is verified and has its certificate: "${siteName}" is now served at ${url}.`,
+        'Its kotobaCMS address keeps working and forwards visitors to your domain.',
+      ],
+      { url, label: 'Visit the site' },
+    ),
+
+  customDomainProblem: (
+    to: string,
+    username: string,
+    p: {
+      siteName: string;
+      domain: string;
+      kind: 'timeout' | 'dns_changed';
+      fallback: string | null;
+    },
+    url: string,
+  ) =>
+    build(
+      to,
+      `${p.domain}: ${p.kind === 'timeout' ? 'not verified' : 'no longer points to kotobaCMS'}`,
+      [
+        `Hi ${username},`,
+        p.kind === 'timeout'
+          ? `We could not verify ${p.domain} for "${p.siteName}" within 7 days, so we stopped checking. Check the DNS records in the editor and start the check again.`
+          : `${p.domain} no longer points to kotobaCMS, so "${p.siteName}" is not served there any more.`,
+        ...(p.kind === 'dns_changed' && p.fallback
+          ? [`Visitors reach the site at ${p.fallback} meanwhile.`]
+          : []),
+        'Once the DNS records are right again, start the check in the Domain tab of the editor.',
+      ],
+      { url, label: 'Open the Domain tab' },
+    ),
 };

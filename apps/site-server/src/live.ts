@@ -9,6 +9,8 @@ export interface LiveSite {
   /** Site status; only live-ish sites with a current snapshot are served. */
   status: string;
   livePublishN: number | null;
+  /** The primary hostname when it is served; other hostnames redirect there (DOM-4). */
+  primary?: string | null;
 }
 
 /** Host → site lookup (database in production, cached). */

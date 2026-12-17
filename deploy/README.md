@@ -1,15 +1,15 @@
 # Deploying kotobaCMS on a server
 
 This guide puts a first release on a public server that already runs Traefik v3
-and whose DNS you control. It matches the code at milestone M6 (tokens and admin console).
+and whose DNS you control. It matches the code at milestone M8 (custom domains).
 
-## Before you start: what M6 does not have yet
+## Before you start: what is not there yet
 
-- **Token limits are enforced, but there is no online payment yet.** Every site gets
-  `FREE_TOKENS_PER_MONTH` (default 500,000) AI tokens per month; superadmins add
-  extra tokens by hand in the admin console (Sites & tokens). Set
-  `AI_GLOBAL_MONTHLY_TOKEN_CAP` to protect your AI budget.
-- **No member invitations, forms, reports, export or account deletion (M7), no custom domains (M8).**
+- **No online payment.** Every site gets `FREE_TOKENS_PER_MONTH` (default 500,000) AI
+  tokens per month; superadmins add extra tokens by hand in the admin console (Sites &
+  tokens). Set `AI_GLOBAL_MONTHLY_TOKEN_CAP` to protect your AI budget. Custom domains are
+  enabled by hand too, once the owner has paid.
+- **No wildcard DNS yet:** each platform hostname needs its own record (see below).
 - **Legal pages are templates.** Fill in `legal/*.md` (see [legal/README.md](../legal/README.md))
   before the landing page is public.
 
@@ -46,6 +46,16 @@ activates the hostname once it resolves to `PUBLIC_IPV4` / `PUBLIC_IPV6`.
 Let's Encrypt allows 50 certificates per registered domain per week; the admin console shows how
 many were issued in the last 7 days.
 
+**Custom domains** (paid add-on) are set up by the site owners at their own DNS provider: a
+TXT record `_kotobacms.<domain>` proves ownership and A/AAAA records point to `PUBLIC_IPV4` /
+`PUBLIC_IPV6`. Owners request the add-on in the editor's **Domain** tab; you enable it under
+**Admin → Publishing → Custom domains**. The worker verifies new domains for up to 7 days,
+the domain becomes the site's primary address once its certificate is valid, and every other
+hostname of the site forwards to it. Active domains are re-checked every 6 hours; one that no
+longer points here is switched off and the owners are emailed. If you set
+`CUSTOM_DOMAIN_CNAME` (a name with A/AAAA records to the server, e.g. `sites.BASE_DOMAIN`),
+owners may use a CNAME for `www.` domains instead.
+
 ## 3. Get the code and configure it
 
 ```bash
@@ -64,6 +74,7 @@ Edit `.env`. The values that matter for a public release:
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER`    | the names from your Traefik setup                                                                   |
 | `TRAEFIK_DYNAMIC_DIR`                                               | **host path** of Traefik's file-provider directory                                                  |
 | `WILDCARD_DNS`                                                      | `false`                                                                                             |
+| `CUSTOM_DOMAIN_CNAME`                                               | optional: a name resolving to the public IPs that `www.` custom domains may CNAME to                |
 | `POSTGRES_PASSWORD`                                                 | `openssl rand -hex 24`                                                                              |
 | `SESSION_SECRET`, `PREVIEW_TOKEN_SECRET`                            | `openssl rand -hex 32` each, different                                                              |
 | `DATA_ENCRYPTION_KEY`                                               | `openssl rand -hex 32` (back it up: it encrypts 2FA secrets)                                        |

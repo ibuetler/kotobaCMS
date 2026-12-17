@@ -95,6 +95,8 @@ export const adminPublishingRoutes: FastifyPluginAsync<{
       .where(
         and(
           ne(sites.status, 'deleted'),
+          // Custom domains are set up by their owners; they have their own section.
+          eq(hostnames.kind, 'platform'),
           or(
             eq(hostnames.status, 'pending_dns'),
             and(

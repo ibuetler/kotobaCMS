@@ -2,6 +2,7 @@ import { and, eq, isNull, lt, ne, or } from 'drizzle-orm';
 import { hostnames, sites } from '../db/schema.js';
 import { JOBS } from '../media/jobs.js';
 import { checkHostnameDns, renderRoutes, writeFileAtomic, type DnsResolver } from './routing.js';
+import { onCertificateValid } from './domains.js';
 import { afterHostnameActivated, refreshSiteStatus, type PublishDeps } from './service.js';
 
 /**
@@ -20,6 +21,8 @@ export async function runDnsChecks(
     .where(
       and(
         eq(hostnames.status, 'pending_dns'),
+        // Custom domains have their own checks (domains.ts): the customer sets their DNS.
+        eq(hostnames.kind, 'platform'),
         ne(sites.status, 'deleted'),
         hostnameId ? eq(hostnames.id, hostnameId) : undefined,
       ),
@@ -129,6 +132,7 @@ export async function runCertCheck(
       .where(eq(hostnames.id, h.id));
     if (h.certStatus !== 'valid') {
       deps.log.info({ hostname: h.hostname }, 'certificate valid');
+      await onCertificateValid(deps, h.id);
       await refreshSiteStatus(deps, h.siteId);
     }
     return 'valid';

@@ -109,8 +109,16 @@ export async function buildSiteServer(opts: {
     handler: async (req, reply) => {
       if (!lookupSite || classifyHost(req.headers.host, opts.baseDomain) !== 'site')
         return reply.callNotFound();
-      const site = await lookupSite(normalizeHost(req.headers.host!));
+      const host = normalizeHost(req.headers.host!);
+      const site = await lookupSite(host);
       if (!site) return reply.callNotFound();
+      // One address per site (DOM-4): the platform hostname and a bare domain
+      // forward to the primary one, path and query kept.
+      if (site.primary && site.primary !== host && site.status !== 'suspended') {
+        liveHeaders(reply);
+        reply.header('Cache-Control', 'public, max-age=300');
+        return reply.redirect(`https://${site.primary}${req.url}`, 301);
+      }
       const outcome = await serveLive(req, reply, site, opts.dataDir);
       if (outcome === 'served') {
         count(req, reply, site);

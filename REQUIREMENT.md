@@ -79,7 +79,7 @@ Observed on the host (`/opt/git/osx-traefik-ivan`):
 Requirements:
 - Fixed hosts (`BASE_DOMAIN`, `app.`, `preview.`, `forms.`) are routed via **Docker labels** in kotobaCMS's `docker-compose.yml` on network `transit`.
 - Per-site hosts and custom domains are routed via a **generated dynamic file** `kotobacms-sites.yml` that the platform writes into the Traefik file-provider directory (`TRAEFIK_DYNAMIC_DIR`, bind-mounted read-write into the kotobaCMS worker only). Writes **MUST** be atomic (temp file + rename) and regenerated from the database (single source of truth), never patched.
-- Each active host gets an explicit `Host(...)` router on `websecure` with `tls.certResolver: ${TRAEFIK_CERT_RESOLVER}` pointing to the `site-server` service. Apex custom domains get a redirect router to `www`.
+- Each active host gets an explicit `Host(...)` router on `websecure` with `tls.certResolver: ${TRAEFIK_CERT_RESOLVER}` pointing to the `site-server` service. Apex custom domains (like every non-primary hostname) are redirected to the primary hostname by the `site-server` (301, path and query kept), so they need no special router.
 - No changes to Traefik's static config are required for v1.
 
 ---

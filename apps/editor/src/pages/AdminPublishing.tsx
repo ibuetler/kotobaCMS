@@ -161,6 +161,8 @@ export function AdminPublishing() {
         ))}
       </ul>
 
+      <AdminDomains onError={setError} onNotice={setNotice} />
+
       <h2>{t('admin.publish.dns')}</h2>
       <p className="hint">
         {data.wildcardDns
@@ -315,5 +317,178 @@ export function AdminPublishing() {
         </table>
       )}
     </section>
+  );
+}
+
+interface DomainSite {
+  siteId: string;
+  siteName: string;
+  siteStatus: string;
+  status: 'requested' | 'enabled';
+  message: string | null;
+  requestedAt: string;
+  decidedAt: string | null;
+  requestedBy: string | null;
+  domains: {
+    id: string;
+    hostname: string;
+    kind: 'custom' | 'apex_redirect';
+    status: string;
+    certStatus: string | null;
+    primary: boolean;
+    dnsError: string | null;
+    dnsCheckedAt: string | null;
+  }[];
+}
+
+/** Custom-domain requests and enabled sites (DOM-1, ADM-3). */
+function AdminDomains({
+  onError,
+  onNotice,
+}: {
+  onError: (e: string | null) => void;
+  onNotice: (n: string | null) => void;
+}) {
+  const [sites, setSites] = useState<DomainSite[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      api<{ sites: DomainSite[] }>('/api/admin/domains')
+        .then((d) => setSites(d.sites))
+        .catch((err: unknown) => onError(errorText(err))),
+    [onError],
+  );
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => void load(), 15_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  async function decide(s: DomainSite, action: 'enable' | 'decline' | 'end') {
+    let reason: string | undefined;
+    if (action !== 'enable') {
+      const r = window.prompt(
+        t(action === 'decline' ? 'admin.domains.declineReason' : 'admin.domains.endReason'),
+      );
+      if (!r?.trim()) return;
+      reason = r.trim();
+    }
+    setBusy(s.siteId);
+    onError(null);
+    onNotice(null);
+    try {
+      await api(`/api/admin/sites/${s.siteId}/domain/${action}`, { reason });
+      if (action === 'enable') onNotice(t('admin.domains.enabledNotice', { site: s.siteName }));
+      await load();
+    } catch (err) {
+      onError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function verify(id: string) {
+    setBusy(id);
+    onError(null);
+    try {
+      await api(`/api/admin/hostnames/${id}/verify`, {});
+      onNotice(t('admin.publish.verifyQueued'));
+    } catch (err) {
+      onError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!sites) return null;
+  return (
+    <>
+      <h2>{t('admin.domains.title')}</h2>
+      {sites.length === 0 && <p className="hint">{t('admin.domains.none')}</p>}
+      <ul className="queue">
+        {sites.map((s) => (
+          <li key={s.siteId} className="queue-item card">
+            <div className="version-head">
+              <strong>{s.siteName}</strong>
+              <span className={`badge ${s.status === 'requested' ? 'warn' : 'on'}`}>
+                {s.status === 'requested'
+                  ? t('admin.domains.requested')
+                  : t('admin.domains.enabled')}
+              </span>
+              <small className="muted">
+                {t('admin.domains.by', {
+                  user: s.requestedBy ?? '—',
+                  date: formatDate(s.requestedAt),
+                })}
+              </small>
+            </div>
+            {s.message && <p className="request-note">{s.message}</p>}
+            {s.status === 'enabled' && s.domains.length === 0 && (
+              <p className="hint">{t('admin.domains.noDomain')}</p>
+            )}
+            {s.domains.length > 0 && (
+              <ul className="admin-domain-list">
+                {s.domains.map((d) => (
+                  <li key={d.id}>
+                    <strong>{d.hostname}</strong>
+                    {d.primary && <span className="badge on">{t('domain.primary')}</span>}
+                    <span className="muted">
+                      {d.status}
+                      {d.status === 'active' ? ` · ${d.certStatus ?? '—'}` : ''}
+                      {d.dnsError ? ` · ${d.dnsError}` : ''} · {formatDate(d.dnsCheckedAt)}
+                    </span>
+                    {(d.status === 'pending_dns' || d.status === 'active') && (
+                      <button
+                        type="button"
+                        className="btn small"
+                        disabled={!!busy}
+                        onClick={() => void verify(d.id)}
+                      >
+                        {t('admin.publish.verify')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="actions">
+              <Link className="btn small" to={`/sites/${s.siteId}?panel=domain`}>
+                {t('admin.publish.open')}
+              </Link>
+              {s.status === 'requested' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn small primary"
+                    disabled={!!busy}
+                    onClick={() => void decide(s, 'enable')}
+                  >
+                    {t('admin.domains.enable')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn small"
+                    disabled={!!busy}
+                    onClick={() => void decide(s, 'decline')}
+                  >
+                    {t('admin.domains.decline')}
+                  </button>
+                </>
+              )}
+              {s.status === 'enabled' && (
+                <button
+                  type="button"
+                  className="btn small danger"
+                  disabled={!!busy}
+                  onClick={() => void decide(s, 'end')}
+                >
+                  {t('admin.domains.end')}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

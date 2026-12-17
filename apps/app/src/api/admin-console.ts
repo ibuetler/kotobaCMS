@@ -120,7 +120,12 @@ export const adminConsoleRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = asyn
           .from(publishes)
           .where(eq(publishes.status, 'pending_approval')),
       ),
-      one(ctx.db.select({ n: count() }).from(hostnames).where(eq(hostnames.status, 'pending_dns'))),
+      one(
+        ctx.db
+          .select({ n: count() })
+          .from(hostnames)
+          .where(and(eq(hostnames.status, 'pending_dns'), eq(hostnames.kind, 'platform'))),
+      ),
       one(
         ctx.db
           .select({ n: count() })

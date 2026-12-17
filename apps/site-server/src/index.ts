@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { aliasedTable, and, eq, isNull, ne } from 'drizzle-orm';
 import { ConfigError, createDatabase, loadConfig, schema, StatsRecorder } from '@kotoba/core';
 import { openCountryLookup } from './geoip.js';
 import { buildSiteServer } from './server.js';
@@ -10,11 +10,26 @@ const { hostnames, sites } = schema;
 async function main() {
   const config = loadConfig();
   const database = createDatabase(config.DATABASE_URL, 4);
+  const primary = aliasedTable(hostnames, 'primary_host');
   const lookupSite = cachedLookup(async (host) => {
     const [row] = await database.db
-      .select({ siteId: sites.id, status: sites.status, livePublishN: sites.livePublishN })
+      .select({
+        siteId: sites.id,
+        status: sites.status,
+        livePublishN: sites.livePublishN,
+        primary: primary.hostname,
+      })
       .from(hostnames)
       .innerJoin(sites, eq(sites.id, hostnames.siteId))
+      // The address every other hostname redirects to (DOM-4), when it is served.
+      .leftJoin(
+        primary,
+        and(
+          eq(primary.siteId, sites.id),
+          eq(primary.isPrimary, true),
+          eq(primary.status, 'active'),
+        ),
+      )
       .where(
         and(
           eq(hostnames.hostname, host),

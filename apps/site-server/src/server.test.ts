@@ -197,8 +197,25 @@ describe('live sites', () => {
   const MEDIA = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   let liveDir: string;
   let server: Awaited<ReturnType<typeof buildSiteServer>>;
-  const sites: Record<string, { siteId: string; status: string; livePublishN: number | null }> = {
+  const sites: Record<
+    string,
+    { siteId: string; status: string; livePublishN: number | null; primary?: string | null }
+  > = {
     'shop.kotobacms.test': { siteId: LIVE, status: 'live', livePublishN: 2 },
+    // A site whose custom domain is primary (DOM-4).
+    'www.shop.example': {
+      siteId: LIVE,
+      status: 'live',
+      livePublishN: 2,
+      primary: 'www.shop.example',
+    },
+    'shop.example': { siteId: LIVE, status: 'live', livePublishN: 2, primary: 'www.shop.example' },
+    'moved.kotobacms.test': {
+      siteId: LIVE,
+      status: 'live',
+      livePublishN: 2,
+      primary: 'www.shop.example',
+    },
     'down.kotobacms.test': { siteId: LIVE, status: 'suspended', livePublishN: 2 },
     'new.kotobacms.test': { siteId: LIVE, status: 'pending_approval', livePublishN: null },
   };
@@ -275,6 +292,21 @@ describe('live sites', () => {
       referer: 'https://example.org/x',
     });
     expect(hits[0]!.ip).toBeTruthy();
+  });
+
+  it('redirects every other hostname to the primary one, path and query kept', async () => {
+    hits.length = 0;
+    const res = await get('moved.kotobacms.test', '/about?x=1');
+    expect(res.statusCode).toBe(301);
+    expect(res.headers.location).toBe('https://www.shop.example/about?x=1');
+    const apex = await get('shop.example', '/');
+    expect(apex.statusCode).toBe(301);
+    expect(apex.headers.location).toBe('https://www.shop.example/');
+    const primary = await get('www.shop.example', '/about');
+    expect(primary.statusCode).toBe(200);
+    expect(primary.body).toContain('About');
+    // Redirects are not page views.
+    expect(hits.map((h) => h.host)).toEqual(['www.shop.example']);
   });
 
   it('serves the current snapshot with static-site headers', async () => {
