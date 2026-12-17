@@ -352,6 +352,9 @@ export const en = {
   'invite.signIn':
     'Log in with the invited email address, or register with it if you have no account yet.',
   'invite.register': 'Register',
+  'invite.otherAccount':
+    'You are signed in as {username} ({email}), not with the invited address. Log out, then log in or register with the invited address.',
+  'invite.switchAccount': 'Log out to continue',
   'inbox.tab': 'Inbox',
   'inbox.title': 'Inbox',
   'inbox.unreadCount': '{count} unread',
@@ -822,6 +825,8 @@ export const en = {
   'apiError.site_banned': 'This contains a word that is not allowed.',
   'apiError.site_invalid': 'This value is not valid.',
   'apiError.already_member': 'This person is already a member of the site.',
+  'apiError.invite_registration_closed':
+    'This address has no kotobaCMS account, and registration is invite-only. Ask the platform team to allow the address first.',
   'apiError.too_many_invitations': 'This site has too many open invitations. Revoke some first.',
   'apiError.last_owner': 'A site needs at least one owner. Make someone else an owner first.',
   'apiError.export_running': 'A backup is being prepared. Wait until it is ready.',

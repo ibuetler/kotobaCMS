@@ -3,10 +3,11 @@ import { audit } from '../audit.js';
 import type { AuthContext, RequestMeta } from '../auth/context.js';
 import { sendLater } from '../auth/context.js';
 import { emails } from '../auth/emails.js';
+import { registrationAllowed } from '../auth/accounts.js';
 import { isValidEmail, normalizeEmail } from '../auth/policy.js';
 import type { SessionUser } from '../auth/sessions.js';
 import { generateToken, hashToken } from '../crypto.js';
-import type { Db, DbOrTx } from '../db/client.js';
+import type { Db } from '../db/client.js';
 import { siteInvitations, siteMembers, sites, users } from '../db/schema.js';
 
 /** Invitation links work this long (MEM-1). */
@@ -73,23 +74,6 @@ export async function listInvitations(
     .orderBy(asc(siteInvitations.createdAt));
 }
 
-/** Whether an open invitation exists for this address (lets it register, MEM-1). */
-export async function hasPendingInvitation(db: DbOrTx, email: string, now: Date) {
-  const [row] = await db
-    .select({ id: siteInvitations.id })
-    .from(siteInvitations)
-    .innerJoin(sites, eq(sites.id, siteInvitations.siteId))
-    .where(
-      and(
-        eq(siteInvitations.email, normalizeEmail(email)),
-        gt(siteInvitations.expiresAt, now),
-        ne(sites.status, 'deleted'),
-      ),
-    )
-    .limit(1);
-  return !!row;
-}
-
 const memberAudit = (
   ctx: AuthContext,
   action: string,
@@ -107,7 +91,7 @@ const memberAudit = (
     details,
   });
 
-export type InviteError = 'invalid_email' | 'already_member' | 'too_many';
+export type InviteError = 'invalid_email' | 'already_member' | 'too_many' | 'registration_closed';
 
 /**
  * Invites an address to the site (MEM-1): an email with a link valid 7 days. A new
@@ -129,6 +113,16 @@ export async function inviteMember(
     .where(and(eq(siteMembers.siteId, site.id), eq(users.email, email)))
     .limit(1);
   if (member) return { ok: false, error: 'already_member' };
+  // Invitations never open closed registration: the person needs an account
+  // already, or an address that may register (the REGISTRATION allowlist).
+  if (!registrationAllowed(ctx.config, email)) {
+    const [account] = await ctx.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.email, email), ne(users.status, 'deleted')))
+      .limit(1);
+    if (!account) return { ok: false, error: 'registration_closed' };
+  }
   const now = ctx.now();
   const open = await listInvitations(ctx.db, site.id, now);
   if (open.length >= INVITATIONS_PER_SITE && !open.some((i) => i.email === email))

@@ -26,7 +26,8 @@ describe.skipIf(!url)('site members and invitations (integration)', () => {
       DATA_ENCRYPTION_KEY: 'ab'.repeat(32),
       DATA_DIR: dataDir,
       REGISTRATION: 'closed',
-      REGISTRATION_ALLOWLIST: 'alice@example.com,carol@example.com',
+      REGISTRATION_ALLOWLIST:
+        'alice@example.com,carol@example.com,bob@example.com,dave@example.com',
     });
 
   beforeAll(async () => {
@@ -81,12 +82,19 @@ describe.skipIf(!url)('site members and invitations (integration)', () => {
   it('invites by email, lets the invited address register and join', async () => {
     const alice = await user('alice');
     const id = (await alice.post('/api/sites', site)).json().site.id as string;
-
-    // Registration is closed: bob may not register yet.
     const early = await new Client(app).boot();
+
+    // Registration is invite-only: an invitation does not open it for anyone else.
+    const outsider = await alice.post(`/api/sites/${id}/invitations`, {
+      email: 'zed@example.com',
+      role: 'editor',
+    });
+    expect(outsider.statusCode).toBe(422);
+    expect(outsider.json().error).toBe('invite_registration_closed');
+    expect(mailer.last('zed@example.com')).toBeUndefined();
     const refused = await early.post('/api/auth/register', {
-      username: 'bob',
-      email: 'bob@example.com',
+      username: 'zed',
+      email: 'zed@example.com',
       password: 'tangerine-violin-42',
       acceptTerms: true,
     });

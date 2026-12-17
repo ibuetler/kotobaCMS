@@ -63,6 +63,8 @@ export const memberRoutes: FastifyPluginAsync<{ ctx: AuthContext }> = async (app
           throw new ApiError(422, 'invalid', { field: 'email' });
         if (result.error === 'already_member')
           throw new ApiError(409, 'already_member', { field: 'email' });
+        if (result.error === 'registration_closed')
+          throw new ApiError(422, 'invite_registration_closed', { field: 'email' });
         throw new ApiError(409, 'too_many_invitations');
       }
       return { invitation: result.invitation };

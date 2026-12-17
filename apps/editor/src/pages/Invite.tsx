@@ -21,7 +21,7 @@ interface Invitation {
 export function Invite() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
-  const { user, loading } = useSession();
+  const { user, loading, logout } = useSession();
   const navigate = useNavigate();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,15 +65,30 @@ export function Invite() {
               date: formatDate(invitation.expiresAt),
             })}
           </p>
-          {user ? (
+          {user && user.email.toLowerCase() !== invitation.email ? (
+            // Signed in with another account: accepting cannot work, so say why once
+            // and offer to switch accounts instead of a button that only fails.
             <>
-              {user.email.toLowerCase() !== invitation.email && (
-                <Notice kind="error">{t('apiError.invitation_wrong_email')}</Notice>
-              )}
-              <Button variant="primary" busy={busy} onClick={() => void accept()}>
-                {t('invite.accept')}
-              </Button>
+              <Notice>
+                {t('invite.otherAccount', { username: user.username, email: user.email })}
+              </Notice>
+              <div className="row">
+                <Button
+                  variant="primary"
+                  busy={busy}
+                  onClick={() => {
+                    setBusy(true);
+                    void logout().finally(() => setBusy(false));
+                  }}
+                >
+                  {t('invite.switchAccount')}
+                </Button>
+              </div>
             </>
+          ) : user ? (
+            <Button variant="primary" busy={busy} onClick={() => void accept()}>
+              {t('invite.accept')}
+            </Button>
           ) : (
             <>
               <p>{t('invite.signIn')}</p>
