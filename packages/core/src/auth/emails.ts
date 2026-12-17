@@ -210,7 +210,7 @@ export const emails = {
       `Your backup of "${p.siteName}" is ready`,
       [
         `Hi ${username},`,
-        `The backup of your site "${p.siteName}" is ready. Download it in the site's Publish tab until ${day(p.expiresAt)}; after that it is removed and you can make a new one.`,
+        `The backup of your site "${p.siteName}" is ready. Download it in the site's Backup tab until ${day(p.expiresAt)}; after that it is removed and you can make a new one.`,
         'Keep the file safe: it contains your whole site, its history and its images. You can import it as a new site on any kotobaCMS.',
       ],
       { url: p.url, label: 'Open the site' },

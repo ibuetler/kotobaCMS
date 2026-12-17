@@ -218,7 +218,7 @@ export async function buildExport(deps: ExportDeps, exportId: string): Promise<v
           .send(
             emails.siteExportReady(user.email, user.username, {
               siteName: site.name,
-              url: `${deps.config.appOrigin}/sites/${site.id}?panel=publish`,
+              url: `${deps.config.appOrigin}/sites/${site.id}?panel=backup`,
               expiresAt,
             }),
           )

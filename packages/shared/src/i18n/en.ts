@@ -199,6 +199,7 @@ export const en = {
   'import.review':
     'Everything in the file is checked first. Images are checked and processed again, so they appear after a moment. The new site is not published, and its first publish needs approval.',
   'import.submit': 'Import as a new site',
+  'backup.tab': 'Backup',
   'backup.title': 'Backup',
   'backup.explain':
     'Download your whole site as one file: pages, every version, images and settings. You can import it as a new site here or on another kotobaCMS. Each file can be downloaded for 24 hours.',

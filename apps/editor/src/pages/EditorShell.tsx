@@ -74,11 +74,12 @@ export function EditorShell() {
     | 'visitors'
     | 'members'
     | 'publish'
+    | 'backup'
     | 'template';
-  // Emails link here with ?panel=inbox (new messages) or ?panel=publish (backups).
+  // Emails link here with ?panel=inbox (new messages) or ?panel=backup (backups).
   const [panel, setPanel] = useState<Panel>(() => {
     const wanted = new URLSearchParams(window.location.search).get('panel');
-    return wanted === 'inbox' || wanted === 'publish' ? wanted : 'chat';
+    return wanted === 'inbox' || wanted === 'publish' || wanted === 'backup' ? wanted : 'chat';
   });
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
@@ -273,6 +274,8 @@ export function EditorShell() {
         'visitors',
         'members',
         'publish',
+        // Backups are for owners (EXP-1).
+        ...(site.role === 'editor' ? [] : (['backup'] as const)),
       ] as const);
 
   return (
@@ -430,7 +433,9 @@ export function EditorShell() {
                               ? t('inbox.tab')
                               : p === 'members'
                                 ? t('members.tab')
-                                : t('publish.tab')}
+                                : p === 'backup'
+                                  ? t('backup.tab')
+                                  : t('publish.tab')}
               {p === 'inbox' && unread > 0 && (
                 <span className="tab-count" aria-label={t('inbox.unreadCount', { count: unread })}>
                   {unread}
@@ -506,12 +511,21 @@ export function EditorShell() {
             <TemplatePanel template={template} />
           </div>
         ) : (
-          <div className="chat-body" hidden={panel !== 'publish'}>
-            <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing}>
-              {site.role !== 'editor' && <BackupSite siteId={site.id} />}
-              {site.role !== 'editor' && <DeleteSite site={site} />}
-            </PublishPanel>
-          </div>
+          <>
+            <div className="chat-body" hidden={panel !== 'backup'}>
+              {/* Mounted while shown: opening the tab loads the latest backups. */}
+              {panel === 'backup' && site.role !== 'editor' && (
+                <div className="backup-panel">
+                  <BackupSite siteId={site.id} />
+                </div>
+              )}
+            </div>
+            <div className="chat-body" hidden={panel !== 'publish'}>
+              <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing}>
+                {site.role !== 'editor' && <DeleteSite site={site} />}
+              </PublishPanel>
+            </div>
+          </>
         )}
       </aside>
     </main>
