@@ -186,9 +186,14 @@ export function Dashboard() {
       <div className="page-head">
         <h1>{t('dashboard.title')}</h1>
         {canCreate && (
-          <Link className="btn primary" to="/sites/new">
-            {t('dashboard.newSite')}
-          </Link>
+          <div className="row">
+            <Link className="btn" to="/sites/import">
+              {t('dashboard.importSite')}
+            </Link>
+            <Link className="btn primary" to="/sites/new">
+              {t('dashboard.newSite')}
+            </Link>
+          </div>
         )}
       </div>
       {!user.emailVerified && (

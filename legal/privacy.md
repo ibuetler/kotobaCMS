@@ -57,14 +57,29 @@ system families, and device types. Search engines and other bots are not counted
 The country is looked up in the DB-IP Country Lite database (db-ip.com, CC BY 4.0),
 locally on our server. Statistics are kept for about 13 months.
 
+### Contact forms on published sites
+
+Sites can contain a contact form provided by kotobaCMS. What a visitor enters is
+stored for the site's owners, shown in their editor and emailed to them; the
+visitor's IP address is not stored with it. Owners can delete messages at any time;
+otherwise they are deleted after 12 months. The site's owner is responsible for
+answering and for how they use the message.
+
+### Reports about sites
+
+When you report a site, we store the site, the reason, your details and, if you give
+it, your email address, for reviewing the report. Your IP address is not stored; a
+keyed one-way hash of it lets us tell different reporters apart.
+
 ## Hosting
 
 The service runs on servers in [[country]] operated by [[hosting provider]].
 
 ## Retention
 
-We keep your data while your account exists. Deleted sites are kept for 30 days so
-they can be restored, then removed. [[Prompt and log retention periods.]]
+We keep your data while your account exists. Deleted sites and deleted accounts are
+kept for 30 days so they can be restored, then removed. After that, usage and audit
+records keep no reference to you. [[Prompt and log retention periods.]]
 
 ## Your rights
 

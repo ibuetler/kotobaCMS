@@ -29,6 +29,13 @@ function build(
 }
 
 const n = (v: number) => v.toLocaleString('en-US');
+const day = (d: Date) =>
+  d.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 
 export const emails = {
   quotaWarning: (
@@ -99,6 +106,114 @@ export const emails = {
         'If this was not you, ignore this email: your password stays unchanged.',
       ],
       { url, label: 'Choose a new password' },
+    ),
+
+  accountDeleted: (
+    to: string,
+    username: string,
+    p: { purgeAt: Date; deletedSites: string[]; leftSites: string[]; byOperator: boolean },
+  ) =>
+    build(to, 'Your kotobaCMS account was deleted', [
+      `Hi ${username},`,
+      p.byOperator
+        ? 'Your kotobaCMS account was deleted by the operator. You can no longer sign in.'
+        : 'Your kotobaCMS account was deleted as you asked. You can no longer sign in.',
+      ...(p.deletedSites.length
+        ? [`These sites were deleted with it and are offline: ${p.deletedSites.join(', ')}.`]
+        : []),
+      ...(p.leftSites.length
+        ? [
+            `You are no longer a member of: ${p.leftSites.join(', ')}. Their other owners keep them.`,
+          ]
+        : []),
+      `Your account and these sites are removed for good on ${day(p.purgeAt)}. Until then, reply to this email if you want them back.`,
+    ]),
+
+  accountPurgeSoon: (to: string, username: string, p: { purgeAt: Date }) =>
+    build(to, 'Your deleted kotobaCMS account is removed soon', [
+      `Hi ${username},`,
+      `Your deleted kotobaCMS account and the sites deleted with it are removed for good on ${day(p.purgeAt)}. After that they cannot be restored.`,
+      'If you want them back, reply to this email before then. Otherwise there is nothing to do.',
+    ]),
+
+  formSubmission: (
+    to: string,
+    username: string,
+    p: {
+      siteName: string;
+      formId: string;
+      fields: [string, string][];
+      url: string;
+      lastToday: boolean;
+    },
+  ) =>
+    build(
+      to,
+      `New message from "${p.siteName}"`,
+      [
+        `Hi ${username},`,
+        `Someone sent the form "${p.formId}" on your site "${p.siteName}":`,
+        ...p.fields.map(
+          ([name, value]) => `${name}: ${value.length > 1500 ? `${value.slice(0, 1500)}…` : value}`,
+        ),
+        'This message was written by a visitor of your site. Be careful with links and attachments it mentions.',
+        ...(p.lastToday
+          ? ['This is the last email about new messages today; further ones are only in the inbox.']
+          : []),
+      ],
+      { url: p.url, label: 'Open the inbox' },
+    ),
+
+  siteUnderReview: (to: string, username: string, p: { siteName: string; url: string }) =>
+    build(
+      to,
+      `"${p.siteName}" was reported by visitors`,
+      [
+        `Hi ${username},`,
+        `Several visitors reported your site "${p.siteName}". It stays online, but your next publish waits until the kotobaCMS team has reviewed the site.`,
+        'If something on the site breaks the terms of use, please change it. You do not need to do anything else.',
+      ],
+      { url: p.url, label: 'Open the editor' },
+    ),
+
+  siteInvitation: (
+    to: string,
+    p: {
+      siteName: string;
+      invitedBy: string;
+      role: 'owner' | 'editor';
+      url: string;
+      expiresAt: Date;
+    },
+  ) =>
+    build(
+      to,
+      `${p.invitedBy} invited you to "${p.siteName}"`,
+      [
+        'Hi,',
+        `${p.invitedBy} invited you to work on the website "${p.siteName}" on kotobaCMS as ${p.role === 'owner' ? 'an owner' : 'an editor'}.`,
+        p.role === 'owner'
+          ? 'Owners edit and publish the site and manage its members.'
+          : 'Editors change the site with the AI assistant and see its messages and statistics; owners publish it.',
+        `Accept with the button below by ${day(p.expiresAt)}. If you have no kotobaCMS account yet, register with this email address first. If you did not expect this, ignore this email.`,
+      ],
+      { url: p.url, label: 'Accept the invitation' },
+    ),
+
+  siteExportReady: (
+    to: string,
+    username: string,
+    p: { siteName: string; url: string; expiresAt: Date },
+  ) =>
+    build(
+      to,
+      `Your backup of "${p.siteName}" is ready`,
+      [
+        `Hi ${username},`,
+        `The backup of your site "${p.siteName}" is ready. Download it in the site's Publish tab until ${day(p.expiresAt)}; after that it is removed and you can make a new one.`,
+        'Keep the file safe: it contains your whole site, its history and its images. You can import it as a new site on any kotobaCMS.',
+      ],
+      { url: p.url, label: 'Open the site' },
     ),
 
   securityNotice: (to: string, username: string, event: string) =>

@@ -120,12 +120,16 @@ const envSchema = z.object({
   /** Media library (REQUIREMENT.md §4.7). */
   MEDIA_MAX_UPLOAD_BYTES: intWithDefault(20 * 1024 * 1024),
   MEDIA_MAX_PER_SITE: intWithDefault(500),
+  /** Largest backup archive accepted for import (EXP-3), compressed and unpacked. */
+  IMPORT_MAX_BYTES: intWithDefault(1024 * 1024 * 1024),
   /** Decoded size limit (width × height) against decompression bombs. */
   MEDIA_MAX_PIXELS: intWithDefault(80_000_000),
 
   /** Site workspaces, published snapshots and media (REQUIREMENT.md §6.4). */
   DATA_DIR: z.string().default('/data'),
   SITES_PER_USER_LIMIT: intWithDefault(10),
+  /** Different visitors reporting a site before its next publish needs approval (SRV-2). */
+  REPORT_REREVIEW_THRESHOLD: intWithDefault(3),
 
   SMTP_HOST: optionalString,
   SMTP_PORT: intWithDefault(587),

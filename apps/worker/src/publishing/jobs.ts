@@ -4,9 +4,14 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   CERT_MAX_ATTEMPTS,
   cleanupStats,
+  buildExport,
+  cleanupExports,
+  cleanupSubmissions,
   hostnamesNeedingCertCheck,
   JOBS,
+  purgeDeletedAccounts,
   purgeDeletedSites,
+  sendAccountPurgeNotices,
   runCertCheck,
   runDnsChecks,
   schema,
@@ -139,9 +144,30 @@ export async function registerPublishingJobs(opts: {
   });
   await boss.schedule(JOBS.sitePurge, '17 3 * * *', {});
 
+  // Deleted accounts (DEL-2/3): a reminder a few days before, then removed for good.
+  await boss.work(JOBS.accountPurge, { batchSize: 1 }, async () => {
+    const reminded = await sendAccountPurgeNotices(deps);
+    const removed = await purgeDeletedAccounts(deps);
+    if (reminded || removed.length) log('info', 'deleted accounts', { reminded, removed });
+  });
+  await boss.schedule(JOBS.accountPurge, '27 3 * * *', {});
+
   // Visitor statistics: yesterday's salt goes, so nobody can match the hashes to anyone.
   await boss.work(JOBS.statsCleanup, { batchSize: 1 }, async () => {
     await cleanupStats(deps);
+    // Contact form messages are kept for a year (privacy policy).
+    const removed = await cleanupSubmissions(deps);
+    if (removed) log('info', 'old form messages removed', { removed });
+    // Backup archives can be downloaded for 24 hours (EXP-1).
+    const exports = await cleanupExports(deps);
+    if (exports) log('info', 'expired backups removed', { exports });
+  });
+
+  // Site backups (EXP-1), one at a time.
+  await boss.work<{ exportId?: unknown }>(JOBS.siteExport, { batchSize: 1 }, async ([job]) => {
+    const exportId = job?.data?.exportId;
+    if (typeof exportId !== 'string' || !/^[0-9a-f-]{36}$/.test(exportId)) return;
+    await buildExport(deps, exportId);
   });
   await boss.schedule(JOBS.statsCleanup, '2 0 * * *', {});
 

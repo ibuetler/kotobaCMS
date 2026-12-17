@@ -6,3 +6,5 @@ export * from './service.js';
 export * from './workspace.js';
 export * from './history.js';
 export * from './deletion.js';
+export * from './members.js';
+export * from './backup.js';

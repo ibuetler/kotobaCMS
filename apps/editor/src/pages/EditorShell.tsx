@@ -20,9 +20,12 @@ import { MediaPanel } from '../editor/MediaPanel';
 import { useAttachments } from '../editor/attachments';
 import { PublishPanel, publishLabel, usePublishing } from '../editor/PublishPanel';
 import { TemplatePanel } from '../editor/TemplatePanel';
+import { BackupSite } from '../editor/BackupSite';
 import { DeleteSite } from '../editor/DeleteSite';
 import { DesignPanel } from '../editor/DesignPanel';
 import { VisitorsPanel } from '../editor/VisitorsPanel';
+import { InboxPanel, useInboxUnread } from '../editor/InboxPanel';
+import { MembersPanel } from '../editor/MembersPanel';
 import { LanguagesPanel } from '../editor/LanguagesPanel';
 
 const VIEWPORTS = { desktop: null, tablet: 768, mobile: 390 } as const;
@@ -62,8 +65,21 @@ export function EditorShell() {
   const [chatWidth, setChatWidth] = useState(initialChatWidth);
   const [dragging, setDragging] = useState(false);
   type Panel =
-    'chat' | 'media' | 'history' | 'design' | 'languages' | 'visitors' | 'publish' | 'template';
-  const [panel, setPanel] = useState<Panel>('chat');
+    | 'chat'
+    | 'media'
+    | 'history'
+    | 'design'
+    | 'languages'
+    | 'inbox'
+    | 'visitors'
+    | 'members'
+    | 'publish'
+    | 'template';
+  // Emails link here with ?panel=inbox (new messages) or ?panel=publish (backups).
+  const [panel, setPanel] = useState<Panel>(() => {
+    const wanted = new URLSearchParams(window.location.search).get('panel');
+    return wanted === 'inbox' || wanted === 'publish' ? wanted : 'chat';
+  });
   const frame = useRef<HTMLIFrameElement>(null);
   const pathRef = useRef('/');
   // Last scroll offset the preview reported, and the one to restore after a reload.
@@ -73,6 +89,7 @@ export function EditorShell() {
   const { subscribe, connected } = useSiteEvents(siteId);
   const attachments = useAttachments(siteId, subscribe);
   const publishing = usePublishing(siteId, subscribe);
+  const unread = useInboxUnread(siteId, subscribe, !site?.template);
 
   useEffect(() => {
     let active = true;
@@ -246,7 +263,17 @@ export function EditorShell() {
   const template = site.template;
   const tabs = template
     ? (['chat', 'history', 'template'] as const)
-    : (['chat', 'media', 'history', 'design', 'languages', 'visitors', 'publish'] as const);
+    : ([
+        'chat',
+        'media',
+        'history',
+        'design',
+        'languages',
+        'inbox',
+        'visitors',
+        'members',
+        'publish',
+      ] as const);
 
   return (
     <main
@@ -399,7 +426,16 @@ export function EditorShell() {
                           ? t('languages.tab')
                           : p === 'visitors'
                             ? t('visitors.tab')
-                            : t('publish.tab')}
+                            : p === 'inbox'
+                              ? t('inbox.tab')
+                              : p === 'members'
+                                ? t('members.tab')
+                                : t('publish.tab')}
+              {p === 'inbox' && unread > 0 && (
+                <span className="tab-count" aria-label={t('inbox.unreadCount', { count: unread })}>
+                  {unread}
+                </span>
+              )}
             </button>
           ))}
           {!connected && <small className="muted offline">{t('editor.offline')}</small>}
@@ -438,6 +474,16 @@ export function EditorShell() {
           </div>
         )}
         {!template && (
+          <div className="chat-body" hidden={panel !== 'inbox'}>
+            <InboxPanel siteId={site.id} subscribe={subscribe} active={panel === 'inbox'} />
+          </div>
+        )}
+        {!template && (
+          <div className="chat-body" hidden={panel !== 'members'}>
+            <MembersPanel siteId={site.id} active={panel === 'members'} />
+          </div>
+        )}
+        {!template && (
           <div className="chat-body" hidden={panel !== 'visitors'}>
             <VisitorsPanel siteId={site.id} active={panel === 'visitors'} />
           </div>
@@ -462,6 +508,7 @@ export function EditorShell() {
         ) : (
           <div className="chat-body" hidden={panel !== 'publish'}>
             <PublishPanel siteId={site.id} canPublish={site.role !== 'editor'} hook={publishing}>
+              {site.role !== 'editor' && <BackupSite siteId={site.id} />}
               {site.role !== 'editor' && <DeleteSite site={site} />}
             </PublishPanel>
           </div>

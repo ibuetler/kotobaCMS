@@ -47,6 +47,7 @@ COPY presets presets
 COPY prompts prompts
 COPY quick-actions quick-actions
 COPY legal legal
+COPY services services
 USER node
 EXPOSE 3000
 CMD ["node", "--enable-source-maps", "apps/app/dist/index.js"]

@@ -24,7 +24,7 @@ import { ProviderError } from './provider.js';
 import type { PromptLibrary } from './prompts.js';
 import { languageRules } from './languages.js';
 import { runAgent, type RunOutcome, type RunResult } from './run.js';
-import type { Activity } from './tools.js';
+import type { Activity, ServiceInfo } from './tools.js';
 import { approvedMedia, createMediaAccess } from './media.js';
 import { createPageFetcher, createWebAccess, type PageFetcher } from './web.js';
 
@@ -71,7 +71,9 @@ export type SiteEvent =
   | { type: 'history.changed'; commit: string | null; reason: 'undo' | 'restore' }
   /** From the worker via Postgres NOTIFY: an image finished processing or was reviewed. */
   | { type: 'media.changed'; mediaId: string; status: string }
-  | { type: 'site.changed' };
+  | { type: 'site.changed' }
+  /** A visitor sent a contact form (SRV-1). */
+  | { type: 'inbox.changed' };
 
 /** In-process pub/sub per site (one app instance). */
 export class SiteEvents {
@@ -113,6 +115,8 @@ export interface AgentServiceDeps {
   events: SiteEvents;
   /** Reads web pages for `fetch_page`; defaults to the guarded fetcher. Tests pass a stub. */
   fetchPage?: PageFetcher;
+  /** services/catalog.json (SRV-4); `{forms}`, `{siteId}` are filled in per site. */
+  services?: ServiceInfo[];
 }
 
 const WEB_READS_PER_RUN = 5;
@@ -626,6 +630,12 @@ export class AgentService {
               palette: target.site.palette,
               today: ctx.now().toISOString().slice(0, 10),
               platform: ctx.config.BASE_DOMAIN,
+              services: (this.deps.services ?? []).map((svc) => ({
+                ...svc,
+                action: svc.action
+                  .replaceAll('{forms}', ctx.config.hosts.forms)
+                  .replaceAll('{siteId}', siteId),
+              })),
             },
           },
           onEvent: (e) =>

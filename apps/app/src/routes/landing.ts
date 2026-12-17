@@ -125,6 +125,7 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
             <a href="/imprint">${tx('footer.imprint')}</a>
             <a href="/privacy">${tx('footer.privacy')}</a>
             <a href="/terms">${tx('footer.terms')}</a>
+            <a href="https://${config.hosts.forms}/report">${tx('footer.report')}</a>
           </nav>
         </footer>
       `;
@@ -253,6 +254,7 @@ export const landingRoutes: FastifyPluginAsync<Opts> = async (
           <a href="/imprint">${tx('footer.imprint')}</a>
           <a href="/privacy">${tx('footer.privacy')}</a>
           <a href="/terms">${tx('footer.terms')}</a>
+          <a href="https://${config.hosts.forms}/report">${tx('footer.report')}</a>
         </nav>
       </footer>
     `;

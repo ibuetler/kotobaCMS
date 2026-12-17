@@ -150,6 +150,15 @@ form.stack input { font: inherit; padding: .65rem .75rem; border-radius: 6px; bo
 .notice { padding: .8rem 1rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
 .notice.error { border-color: var(--danger); }
 @media (max-width: 640px) { .hero h1 { letter-spacing: -0.03em; } header.top .btn { padding: .55rem .8rem; } }
+.form-result { max-width: 40rem; }
+.report-form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.report-form label { display: grid; gap: .35rem; font-weight: 600; }
+.report-form input, .report-form select, .report-form textarea {
+  font: inherit; font-weight: 400; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: .5rem; padding: .55rem .7rem;
+}
+.report-form input:focus, .report-form select:focus, .report-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.form-error { color: var(--danger); font-weight: 600; }
 `.trim();
 
 /**

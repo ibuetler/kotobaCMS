@@ -19,8 +19,10 @@ import { Account } from './pages/Account';
 import { Dashboard } from './pages/Dashboard';
 import { EditorShell } from './pages/EditorShell';
 import { NewSite } from './pages/NewSite';
+import { ImportSite } from './pages/ImportSite';
 import { Admin } from './pages/Admin';
 import { Requests } from './pages/Requests';
+import { Invite } from './pages/Invite';
 
 /** Requires a full session; superadmins without 2FA are sent to enroll first. */
 function RequireUser({ children }: { children: ReactNode }) {
@@ -78,6 +80,7 @@ export function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/invite" element={<Invite />} />
           <Route
             element={
               <RequireUser>
@@ -88,6 +91,7 @@ export function App() {
             <Route index element={<Dashboard />} />
             <Route path="/account" element={<Account />} />
             <Route path="/sites/new" element={<NewSite />} />
+            <Route path="/sites/import" element={<ImportSite />} />
             <Route path="/sites/:siteId" element={<EditorShell />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/requests" element={<Requests />} />

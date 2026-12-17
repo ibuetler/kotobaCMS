@@ -21,6 +21,7 @@ export function Login() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleted] = useState(() => new URLSearchParams(window.location.search).has('deleted'));
 
   // GuestOnly redirects to `next` (or /account for enrollment) once the user is set.
   const done = (user: User) => setUser(user);
@@ -126,6 +127,7 @@ export function Login() {
 
   return (
     <AuthLayout title={t('auth.login.title')}>
+      {deleted && !error && <Notice kind="success">{t('account.delete.done')}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       <form className="stack" onSubmit={submitPassword}>
         <Field

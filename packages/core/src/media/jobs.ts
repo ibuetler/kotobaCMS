@@ -18,6 +18,9 @@ export const JOBS = {
   sitePurge: 'site-purge',
   /** Just after midnight UTC: drop yesterday's visitor salt and hashes, old statistics. */
   statsCleanup: 'stats-cleanup',
+  accountPurge: 'account-purge',
+  /** Build one site backup archive (EXP-1): `{ exportId }`. */
+  siteExport: 'site-export',
 } as const;
 
 export interface JobOptions {

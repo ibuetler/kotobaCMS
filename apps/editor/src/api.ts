@@ -22,7 +22,9 @@ export class ApiError extends Error {
         until: this.until ? new Date(this.until).toLocaleTimeString() : '',
         max:
           typeof max === 'number'
-            ? this.code === 'media_too_large' || this.code === 'request_image_too_large'
+            ? this.code === 'media_too_large' ||
+              this.code === 'request_image_too_large' ||
+              this.code === 'import_too_large'
               ? formatBytes(max)
               : max
             : '',
@@ -269,7 +271,8 @@ export type SiteEvent =
   | { type: 'chat.message'; message: ChatMessage }
   | { type: 'history.changed'; commit: string | null; reason: string }
   | { type: 'media.changed'; mediaId: string; status: MediaStatus | 'deleted' }
-  | { type: 'site.changed' };
+  | { type: 'site.changed' }
+  | { type: 'inbox.changed' };
 
 export type PublishState =
   'unpublished' | 'waiting_approval' | 'waiting_dns' | 'waiting_certificate' | 'live' | 'suspended';

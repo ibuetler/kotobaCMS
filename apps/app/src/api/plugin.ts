@@ -17,6 +17,9 @@ import {
 } from './http.js';
 import { authRoutes } from './auth.js';
 import { accountRoutes } from './account.js';
+import { inboxRoutes } from './inbox.js';
+import { memberRoutes } from './members.js';
+import { backupRoutes } from './backups.js';
 import { siteRoutes } from './sites.js';
 import { aiRoutes } from './ai.js';
 import { siteDeletionRoutes } from './site-deletion.js';
@@ -123,6 +126,9 @@ export const apiPlugin: FastifyPluginAsync<Opts> = async (
   await app.register(publishingRoutes, { ctx, jobs, agent });
   await app.register(adminPublishingRoutes, { ctx, jobs });
   await app.register(requestRoutes, { ctx });
+  await app.register(inboxRoutes, { ctx, events });
+  await app.register(memberRoutes, { ctx });
+  await app.register(backupRoutes, { ctx, jobs, catalog });
 
   app.all('/api/*', async () => {
     throw new ApiError(404, 'not_found');

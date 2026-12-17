@@ -31,6 +31,17 @@ export interface SiteInfo {
   today?: string;
   /** The domain of the kotobaCMS service hosting the site, e.g. for a privacy policy. */
   platform?: string;
+  /** Platform services the site can use, e.g. the contact form (SRV-4). */
+  services?: ServiceInfo[];
+}
+
+/** A platform service from services/catalog.json, with this site's addresses filled in. */
+export interface ServiceInfo {
+  id: string;
+  name: string;
+  action: string;
+  method: string;
+  usage: string[];
 }
 
 /** One line of the activity log shown in the chat (ED-4). */
@@ -315,7 +326,7 @@ export const TOOLS = [
     spec: {
       name: 'get_site_info',
       description:
-        "Site name, hostnames, the hosting platform's domain, starter profile, color palette, content languages and today's date.",
+        "Site name, hostnames, the hosting platform's domain, starter profile, color palette, content languages, today's date and the platform services the site can use (contact form).",
       inputSchema: obj({}, []),
     },
     schema: z.object({}),

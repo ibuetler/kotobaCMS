@@ -1,9 +1,15 @@
 import { loadSettings } from '../settings.js';
 import { and, count, desc, eq, isNull, ne } from 'drizzle-orm';
-import { derivePalette, HEX_RE, paletteFromPreset, type Palette } from '@kotoba/shared';
+import {
+  derivePalette,
+  HEX_RE,
+  isPaletteVariant,
+  paletteFromPreset,
+  type Palette,
+} from '@kotoba/shared';
 import { audit } from '../audit.js';
 import { uniqueViolation } from '../db/client.js';
-import { hostnames, siteMembers, sites, type SitePalette } from '../db/schema.js';
+import { hostnames, siteMembers, sites } from '../db/schema.js';
 import { checkBanned } from '../auth/banned.js';
 import type { AuthContext, RequestMeta } from '../auth/context.js';
 import type { SessionUser } from '../auth/sessions.js';
@@ -77,6 +83,17 @@ export async function checkLabelAvailability(
   return taken ? { available: false, reason: 'taken' } : { available: true };
 }
 
+/** A new site's settings, the palette already resolved. */
+export interface NewSiteFields {
+  name: string;
+  label: string;
+  profile: string;
+  palette: Palette;
+  description?: string;
+  contentLanguage: string;
+  extraLanguages?: string[];
+}
+
 /**
  * Creates a site (REQUIREMENT.md WIZ-4): database rows, the creator as owner, the
  * reserved platform hostname, and a git workspace seeded from the profile.
@@ -87,6 +104,39 @@ export async function createSite(
   user: SessionUser,
   input: CreateSiteInput,
   meta: RequestMeta,
+): Promise<{ ok: true; site: SiteRow } | { ok: false; error: CreateSiteError }> {
+  const palette = resolvePalette(catalog, input.palette);
+  if (!palette) return { ok: false, error: { field: 'palette', code: 'invalid' } };
+  const profile = catalog.profile(input.profile);
+  return createSiteWith(ctx, catalog, user, { ...input, palette }, meta, async (dir, fields) => {
+    await materializeProfile({
+      sources: catalog.fileSources(profile!.id),
+      dest: dir,
+      palette,
+      vars: {
+        'site.name': fields.name,
+        'site.description': fields.description ?? profile!.defaultDescription,
+        'site.lang': fields.contentLanguage,
+        year: String(ctx.now().getUTCFullYear()),
+      },
+    });
+    await gitInit(dir);
+    await gitCommitAll(dir, `Create site from the ${profile!.name} profile`, gitAuthor(ctx, user));
+  });
+}
+
+/**
+ * Validates and creates a site; `seed` fills its (new, empty) workspace folder. When
+ * seeding fails, the site is removed again and the error thrown.
+ */
+export async function createSiteWith(
+  ctx: AuthContext,
+  catalog: ProfileCatalog,
+  user: SessionUser,
+  input: NewSiteFields,
+  meta: RequestMeta,
+  seed: (dir: string, fields: NewSiteFields, site: SiteRow) => Promise<void>,
+  auditDetails: Record<string, unknown> = {},
 ): Promise<{ ok: true; site: SiteRow } | { ok: false; error: CreateSiteError }> {
   const name = input.name.trim();
   const label = input.label.trim().toLowerCase();
@@ -103,9 +153,17 @@ export async function createSite(
   if (labelProblem) return { ok: false, error: { field: 'label', code: labelProblem } };
   const profile = catalog.profile(input.profile);
   if (!profile) return { ok: false, error: { field: 'profile', code: 'invalid' } };
-  const palette = resolvePalette(catalog, input.palette);
-  if (!palette) return { ok: false, error: { field: 'palette', code: 'invalid' } };
+  const palette = input.palette;
+  if (!isPaletteVariant(palette.light) || !isPaletteVariant(palette.dark))
+    return { ok: false, error: { field: 'palette', code: 'invalid' } };
   if (!CONTENT_LANGUAGE_RE.test(input.contentLanguage)) {
+    return { ok: false, error: { field: 'contentLanguage', code: 'invalid' } };
+  }
+  const extraLanguages = input.extraLanguages ?? [];
+  if (
+    extraLanguages.length > 10 ||
+    extraLanguages.some((l) => !CONTENT_LANGUAGE_RE.test(l) || l === input.contentLanguage)
+  ) {
     return { ok: false, error: { field: 'contentLanguage', code: 'invalid' } };
   }
 
@@ -149,8 +207,9 @@ export async function createSite(
         .values({
           name,
           profile: profile.id,
-          palette: palette as SitePalette,
+          palette: { presetId: palette.presetId, light: palette.light, dark: palette.dark },
           contentLanguage: input.contentLanguage,
+          extraLanguages: [...new Set(extraLanguages)],
           description: description ?? null,
           createdBy: user.id,
         })
@@ -165,7 +224,7 @@ export async function createSite(
         targetType: 'site',
         targetId: created!.id,
         ip: meta.ip ?? null,
-        details: { profile: profile.id, hostname: host },
+        details: { profile: profile.id, hostname: host, ...auditDetails },
       });
       return created!;
     });
@@ -176,19 +235,7 @@ export async function createSite(
 
   const dir = siteRepoDir(ctx.config.DATA_DIR, site.id);
   try {
-    await materializeProfile({
-      sources: catalog.fileSources(profile.id),
-      dest: dir,
-      palette,
-      vars: {
-        'site.name': name,
-        'site.description': description ?? profile.defaultDescription,
-        'site.lang': input.contentLanguage,
-        year: String(ctx.now().getUTCFullYear()),
-      },
-    });
-    await gitInit(dir);
-    await gitCommitAll(dir, `Create site from the ${profile.name} profile`, gitAuthor(ctx, user));
+    await seed(dir, { ...input, name, label, description }, site);
   } catch (err) {
     // Never leave a site without a workspace.
     ctx.log.error({ err, siteId: site.id }, 'workspace creation failed');

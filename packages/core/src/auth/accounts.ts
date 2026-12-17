@@ -15,6 +15,7 @@ import {
   type PasswordProblem,
 } from './policy.js';
 import { revokeAllSessions, type SessionUser } from './sessions.js';
+import { hasPendingInvitation } from '../sites/members.js';
 
 export const VERIFY_EMAIL_TTL_MS = 48 * 60 * 60 * 1000;
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
@@ -60,7 +61,11 @@ export async function registerUser(
   const usernameProblem = checkUsername(username);
   if (usernameProblem) return { ok: false, error: { field: 'username', code: usernameProblem } };
   if (!isValidEmail(email)) return { ok: false, error: { field: 'email', code: 'invalid' } };
-  if (!registrationAllowed(ctx.config, email)) {
+  // Invited to a site (MEM-1): the invitation lets the address register.
+  if (
+    !registrationAllowed(ctx.config, email) &&
+    !(await hasPendingInvitation(ctx.db, email, ctx.now()))
+  ) {
     return { ok: false, error: { field: 'email', code: 'not_invited' } };
   }
   const pw = checkPasswordPolicy(input.password, { username, email });

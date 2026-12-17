@@ -43,6 +43,10 @@ export const users = pgTable(
     /** Consecutive failed password/2FA attempts, for progressive lockout (AUTH-8). */
     failedLoginCount: integer('failed_login_count').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    /** Account deletion (DEL-2): the account is removed for good 30 days later. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /** When the "removed for good soon" email went out (DEL-3). */
+    purgeNoticeAt: timestamp('purge_notice_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -716,3 +720,72 @@ export const statsSalts = pgTable('stats_salts', {
   day: date('day', { mode: 'string' }).primaryKey(),
   salt: text('salt').notNull(),
 });
+
+/**
+ * Messages visitors send through a published site's contact form (SRV-1). Untrusted
+ * visitor data (SRV-3): shown as text, never given to the AI. No IP address is kept.
+ */
+export const formSubmissions = pgTable(
+  'form_submissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    /** The form's name from its address, e.g. "contact". */
+    formId: text('form_id').notNull(),
+    /** Field name and value pairs in the order the form sent them. */
+    fields: jsonb('fields').$type<[string, string][]>().notNull(),
+    /** The visitor's address when the form had a valid `email` field. */
+    email: text('email'),
+    /** The page the form was on (same site only). */
+    page: text('page'),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('form_submissions_site_idx').on(t.siteId, t.createdAt)],
+);
+
+/** Invitations to join a site (MEM-1); valid 7 days, for one email address. */
+export const siteInvitations = pgTable(
+  'site_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    /** Normalized (lower-case); only an account with this verified address can accept. */
+    email: text('email').notNull(),
+    role: siteRole('role').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('site_invitations_site_email_idx').on(t.siteId, t.email),
+    index('site_invitations_email_idx').on(t.email),
+  ],
+);
+
+export const exportStatus = pgEnum('export_status', ['pending', 'ready', 'failed']);
+
+/** Backup archives of a site (EXP-1), built by the worker; the file expires after 24 h. */
+export const siteExports = pgTable(
+  'site_exports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    includeChat: boolean('include_chat').notNull().default(false),
+    status: exportStatus('status').notNull().default('pending'),
+    bytes: bigint('bytes', { mode: 'number' }),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    readyAt: timestamp('ready_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('site_exports_site_idx').on(t.siteId, t.createdAt)],
+);

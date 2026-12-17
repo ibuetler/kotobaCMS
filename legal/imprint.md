@@ -18,5 +18,6 @@ Email: [[contact@example.com]]
 ## Sites made with kotobaCMS
 
 Sites published on subdomains of this service are created and maintained by their
-owners, who are responsible for their content. To report a site, write to
+owners, who are responsible for their content. To report a site, use the
+“Report a site” form linked at the bottom of this page, or write to
 [[abuse@example.com]].

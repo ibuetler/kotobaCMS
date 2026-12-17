@@ -43,7 +43,7 @@ function sendSvg(reply: FastifyReply, svg: string) {
     .send(svg);
 }
 
-function siteDetail(
+export function siteDetail(
   site: SiteRow,
   role: string,
   hostname: string | null,

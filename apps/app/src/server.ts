@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import Fastify, {
   type FastifyInstance,
   type FastifyReply,
@@ -17,7 +18,7 @@ import {
   type Mailer,
   ProfileCatalog,
 } from '@kotoba/core';
-import { presetsFile, profilesDir, promptsDir, quickActionsDir } from './paths.js';
+import { presetsFile, profilesDir, promptsDir, quickActionsDir, servicesFile } from './paths.js';
 import {
   AgentService,
   createDeepL,
@@ -26,11 +27,13 @@ import {
   PromptLibrary,
   SiteEvents,
   type AgentProvider,
+  type ServiceInfo,
 } from '@kotoba/agent';
 import { apiPlugin } from './api/plugin.js';
 import { healthRoutes } from './routes/health.js';
 import { landingRoutes } from './routes/landing.js';
 import { setupRoutes } from './routes/setup.js';
+import { formsRoutes } from './routes/forms.js';
 import { editorRoutes } from './routes/editor.js';
 import { platformCss, themeJs } from './routes/assets.js';
 import { errorPage, errorStatus, ERROR_PAGE_CSP } from '@kotoba/shared';
@@ -113,8 +116,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   const landing = { host: hostPattern(config.hosts.landing) };
   const appHost = { host: hostPattern(config.hosts.app) };
+  const formsHost = { host: hostPattern(config.hosts.forms) };
 
-  for (const constraints of [landing, appHost]) {
+  for (const constraints of [landing, appHost, formsHost]) {
     // Linked with a content hash (?v=…), so a long cache never serves a stale file.
     app.get('/assets/platform.css', { constraints }, async (_req, reply) =>
       reply
@@ -150,10 +154,17 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     if (!created.provider) app.log.warn({ reason: created.reason }, 'AI editing is disabled');
   }
   const events = new SiteEvents();
+  const services = await readFile(servicesFile, 'utf8')
+    .then((text) => (JSON.parse(text) as { services: ServiceInfo[] }).services)
+    .catch((err: unknown) => {
+      app.log.error({ err }, 'services/catalog.json could not be read');
+      return [];
+    });
   const agent = new AgentService({
     ctx: authCtx,
     provider,
     events,
+    services,
     prompts: new PromptLibrary({
       promptsDir,
       quickActionsDir,
@@ -184,6 +195,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     constraints: appHost,
   });
   await app.register(setupRoutes, { config, database: deps.database, constraints: appHost });
+  await app.register(formsRoutes, {
+    config,
+    db: deps.database.db,
+    mailer: authCtx.mailer,
+    events,
+    now: authCtx.now,
+    constraints: formsHost,
+  });
   await app.register(editorRoutes, { config, editorDist: deps.editorDist, constraints: appHost });
 
   // Pages outside /api: a styled HTML page, never an error message or stack trace.

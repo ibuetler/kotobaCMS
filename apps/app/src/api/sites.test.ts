@@ -4,10 +4,12 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import { eq } from 'drizzle-orm';
 import {
   loadConfig,
   MemoryMailer,
   purgeDeletedSites,
+  schema,
   siteRepoDir,
   StatsRecorder,
   verifyPreviewToken,
@@ -259,5 +261,19 @@ describe.skipIf(!url)('sites API (integration)', () => {
     expect((await alice.get(`/api/sites/${id}/stats?days=5`)).json().stats.days).toHaveLength(30);
     const bob = await user('bob');
     expect((await bob.get(`/api/sites/${id}/stats`)).statusCode).toBe(404);
+  });
+  it('deletes the own account and takes alone-owned sites offline', async () => {
+    const alice = await user('alice');
+    const id = (await alice.post('/api/sites', site)).json().site.id as string;
+    const wrong = await alice.post('/api/account/delete', { password: 'nope-nope-nope' });
+    expect(wrong.statusCode).toBe(403);
+    const res = await alice.post('/api/account/delete', { password: 'tangerine-violin-42' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().purgeAt).toBe('2027-01-13T12:00:00.000Z');
+    expect((await alice.get('/api/sites')).statusCode).toBe(401);
+    const [row] = await database.db.select().from(schema.sites).where(eq(schema.sites.id, id));
+    expect(row!.status).toBe('deleted');
+    await flush();
+    expect(mailer.last('alice@example.com')!.subject).toBe('Your kotobaCMS account was deleted');
   });
 });

@@ -1,0 +1,18 @@
+{
+  "$comment": "Platform services published sites can use (REQUIREMENT.md SRV-4). The AI sees each service in get_site_info with {forms} and {siteId} filled in. Add a service here and implement its endpoint on the forms host.",
+  "services": [
+    {
+      "id": "contact-form",
+      "name": "Contact form",
+      "action": "https://{forms}/f/{siteId}/{formId}",
+      "method": "post",
+      "usage": [
+        "A plain HTML form: <form method=\"post\" action=\"…\"> with the action above. {formId} names the form in the inbox: lower-case letters, digits and dashes, e.g. contact or newsletter.",
+        "Give every field a name attribute and a visible label. Use name=\"email\" (type=\"email\") for the visitor's address so the owner can reply, and name=\"message\" for the main text. At most 20 fields.",
+        "Always add the anti-spam field, hidden from people: <div hidden><label>Leave empty <input name=\"_gotcha\" tabindex=\"-1\" autocomplete=\"off\"></label></div>.",
+        "Optionally add <input type=\"hidden\" name=\"_next\" value=\"…\"> with the full address (https://<site hostname>/thanks.html) of a thank-you page on this site; without it the visitor sees a short confirmation page with a link back.",
+        "Submissions appear in the editor's Inbox tab and are emailed to the site's owners. Forms only work on the published site, not in the preview."
+      ]
+    }
+  ]
+}

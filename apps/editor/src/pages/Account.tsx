@@ -125,7 +125,96 @@ export function Account() {
           </Button>
         )}
       </Card>
+
+      <DeleteAccount user={user} />
     </div>
+  );
+}
+
+/**
+ * Deleting the account (REQUIREMENT.md DEL-2): password, plus a code when two-factor
+ * authentication is on. Sites owned alone go with it; the operator can restore all of
+ * it for 30 days.
+ */
+function DeleteAccount({ user }: { user: User }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (user.isSuperadmin) {
+    return (
+      <Card title={t('account.delete.title')}>
+        <p className="muted">{t('account.delete.superadmin')}</p>
+      </Card>
+    );
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/api/account/delete', user.twoFactor.enabled ? { password, code } : { password });
+      // Full reload: nothing of the account stays in memory.
+      window.location.assign('/login?deleted=1');
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card delete-site">
+      <h2>{t('account.delete.title')}</h2>
+      <p className="hint">{t('account.delete.explain')}</p>
+      {!open ? (
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          {t('account.delete.button')}
+        </Button>
+      ) : (
+        <form className="stack inline-form" onSubmit={(e) => void submit(e)}>
+          <Field
+            label={t('common.confirmWithPassword')}
+            type="password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            autoFocus
+          />
+          {user.twoFactor.enabled && (
+            <Field
+              label={t('account.delete.code')}
+              value={code}
+              onChange={setCode}
+              autoComplete="one-time-code"
+              hint={t('account.delete.codeHint')}
+            />
+          )}
+          {error && <Notice kind="error">{error}</Notice>}
+          <div className="row">
+            <Button
+              type="submit"
+              variant="danger"
+              busy={busy}
+              disabled={!password || (user.twoFactor.enabled && !code.trim())}
+            >
+              {t('account.delete.confirm')}
+            </Button>
+            <Button
+              variant="link"
+              onClick={() => {
+                setOpen(false);
+                setPassword('');
+                setCode('');
+                setError(null);
+              }}
+              disabled={busy}
+            >
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 

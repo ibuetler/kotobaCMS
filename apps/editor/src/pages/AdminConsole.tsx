@@ -221,6 +221,18 @@ export function AdminUsers() {
                             u.status === 'suspended' ? 'admin.unsuspendUser' : 'admin.suspendUser',
                           )}
                         </button>
+                        <button
+                          type="button"
+                          className="btn small danger"
+                          onClick={() => {
+                            if (
+                              window.confirm(t('admin.users.deleteConfirm', { name: u.username }))
+                            )
+                              void act(u, 'delete', {});
+                          }}
+                        >
+                          {t('admin.users.delete')}
+                        </button>
                       </>
                     )}
                   </td>
@@ -230,7 +242,58 @@ export function AdminUsers() {
           </table>
         </div>
       )}
+      <DeletedAccounts version={version} onRestored={() => setVersion((v) => v + 1)} />
     </section>
+  );
+}
+
+interface DeletedAccount {
+  id: string;
+  username: string;
+  email: string;
+  deletedAt: string;
+  purgeAt: string;
+}
+
+/** Accounts deleted in the last 30 days; a superadmin can bring them back (DEL-2). */
+function DeletedAccounts({ version, onRestored }: { version: number; onRestored: () => void }) {
+  const { data } = useLoad<{ users: DeletedAccount[] }>('/api/admin/users/deleted', version);
+  const [note, setNote] = useState<string | null>(null);
+  if (!data?.users.length) return null;
+  async function restore(u: DeletedAccount) {
+    setNote(null);
+    try {
+      await api(`/api/admin/users/${u.id}/restore`, {});
+      onRestored();
+    } catch (err) {
+      setNote(errorText(err));
+    }
+  }
+  return (
+    <div className="subsection">
+      <h3>{t('admin.users.deleted.title')}</h3>
+      <p className="muted small">{t('admin.users.deleted.hint')}</p>
+      {note && <Notice kind="error">{note}</Notice>}
+      <ul className="list">
+        {data.users.map((u) => (
+          <li key={u.id}>
+            <div>
+              <strong>{u.username}</strong> <span className="muted small">{u.email}</span>
+              <br />
+              <small className="muted">
+                {t('admin.users.deleted.when', {
+                  date: shortDate(u.deletedAt),
+                  purge: shortDate(u.purgeAt),
+                })}
+              </small>
+            </div>
+            <button type="button" className="btn small" onClick={() => void restore(u)}>
+              {t('admin.users.restore')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

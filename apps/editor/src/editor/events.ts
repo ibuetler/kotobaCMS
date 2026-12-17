@@ -13,6 +13,7 @@ const EVENT_TYPES = Object.keys({
   'history.changed': true,
   'media.changed': true,
   'site.changed': true,
+  'inbox.changed': true,
 } satisfies Record<SiteEvent['type'], true>);
 
 export type Subscribe = (fn: (event: SiteEvent) => void) => () => void;

@@ -113,6 +113,34 @@
       "when": 1797440689978,
       "tag": "0015_visitor_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797491005245,
+      "tag": "0016_account_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797491342771,
+      "tag": "0017_form_submissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797493665034,
+      "tag": "0018_site_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797493922205,
+      "tag": "0019_site_exports",
+      "breakpoints": true
     }
   ]
 }
