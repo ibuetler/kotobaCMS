@@ -1967,9 +1967,45 @@ a.stat:hover {
 .token-forms h3 {
   margin: 0;
 }
-.audit-table code.details {
-  font-size: 0.78rem;
-  word-break: break-all;
+.audit-details {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  max-width: 28rem;
+}
+.detail-badge {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.detail-badge .k {
+  padding: 0.05rem 0.45rem;
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.detail-badge .v {
+  padding: 0.05rem 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.detail-badge.yes {
+  border-color: var(--success);
+}
+.detail-badge.yes .v {
+  color: var(--success);
+}
+.detail-badge.none .v,
+.detail-badge.no .v {
+  color: var(--muted);
 }
 .admin-settings {
   display: grid;

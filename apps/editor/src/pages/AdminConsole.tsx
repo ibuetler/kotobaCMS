@@ -734,7 +734,11 @@ export function AdminAudit() {
                   </td>
                   <td>{e.ip ?? '—'}</td>
                   <td>
-                    {e.details ? <code className="details">{JSON.stringify(e.details)}</code> : '—'}
+                    {e.details && Object.keys(e.details).length ? (
+                      <AuditDetails details={e.details} />
+                    ) : (
+                      '—'
+                    )}
                   </td>
                 </tr>
               ))}
@@ -936,5 +940,45 @@ export function AdminSettings() {
         {t('common.save')}
       </Button>
     </form>
+  );
+}
+
+const HEX_ID = /^([0-9a-f]{8})(-[0-9a-f]{4}){3}-[0-9a-f]{12}$|^[0-9a-f]{40,64}$/;
+
+/** One detail value as short text, with the full value for the tooltip. */
+function detailValue(v: unknown): { text: string; full: string; kind?: 'yes' | 'no' | 'none' } {
+  if (v === null || v === undefined) return { text: '—', full: '—', kind: 'none' };
+  if (typeof v === 'boolean')
+    return { text: v ? 'yes' : 'no', full: String(v), kind: v ? 'yes' : 'no' };
+  if (typeof v === 'number') return { text: v.toLocaleString(), full: String(v) };
+  if (typeof v === 'string') {
+    if (HEX_ID.test(v)) return { text: v.slice(0, 8), full: v };
+    return { text: v.length > 48 ? `${v.slice(0, 47)}…` : v, full: v };
+  }
+  if (Array.isArray(v)) {
+    if (!v.length) return { text: 'none', full: '[]', kind: 'none' };
+    const items = v.map((x) => detailValue(x).text);
+    const text =
+      items.length > 3 ? `${items.slice(0, 3).join(', ')} +${items.length - 3}` : items.join(', ');
+    return { text, full: v.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n') };
+  }
+  const json = JSON.stringify(v);
+  return { text: json.length > 48 ? `${json.slice(0, 47)}…` : json, full: json };
+}
+
+/** Audit details as key/value badges instead of raw JSON. */
+function AuditDetails({ details }: { details: Record<string, unknown> }) {
+  return (
+    <ul className="audit-details">
+      {Object.entries(details).map(([key, value]) => {
+        const v = detailValue(value);
+        return (
+          <li key={key} className={`detail-badge ${v.kind ?? ''}`} title={`${key}: ${v.full}`}>
+            <span className="k">{key}</span>
+            <span className="v">{v.text}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
