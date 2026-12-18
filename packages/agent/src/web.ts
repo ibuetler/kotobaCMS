@@ -3,6 +3,7 @@ import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import zlib from 'node:zlib';
+import type { PageViewer, ViewedPage } from './view.js';
 
 /**
  * Reading public web pages for the agent (`fetch_page`).
@@ -155,11 +156,14 @@ interface RawResponse {
   body: Buffer;
 }
 
-function request(
-  url: URL,
-  opts: Required<Pick<FetcherOptions, 'maxBytes'>> & FetcherOptions,
-  signal: AbortSignal,
-): Promise<RawResponse> {
+interface RequestOptions extends FetcherOptions {
+  maxBytes: number;
+  /** MIME types accepted; null accepts any. */
+  types: ReadonlySet<string> | null;
+  accept: string;
+}
+
+function request(url: URL, opts: RequestOptions, signal: AbortSignal): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'https:' ? https : http;
     const req = lib.request(
@@ -171,7 +175,7 @@ function request(
         agent: false,
         headers: {
           'user-agent': USER_AGENT,
-          accept: 'text/html,application/xhtml+xml,text/plain;q=0.9',
+          accept: opts.accept,
           'accept-encoding': 'gzip, deflate, br',
           'accept-language': 'en, de;q=0.8, *;q=0.5',
         },
@@ -193,7 +197,7 @@ function request(
           return reject(new WebFetchError(`the website answered with HTTP ${status}`));
         }
         const mime = contentType.split(';')[0]!.trim().toLowerCase();
-        if (!TEXT_TYPES.has(mime)) {
+        if (opts.types && !opts.types.has(mime)) {
           res.resume();
           return reject(
             new WebFetchError(
@@ -339,6 +343,61 @@ export function htmlToText(html: string): { title: string; description: string; 
   return { title, description, text: stripTags(body) };
 }
 
+/** A response fetched through the guard, after redirects. */
+export interface FetchedResource {
+  finalUrl: string;
+  status: number;
+  contentType: string;
+  body: Buffer;
+}
+
+/**
+ * One guarded GET: the address and every redirect hop checked with `checkUrl`, the
+ * connection made only to public addresses, the body limited to `maxBytes`. The
+ * page reader and the page viewer (every request the headless browser makes) both
+ * fetch through here.
+ */
+export async function fetchResource(
+  raw: string,
+  opts: FetcherOptions & {
+    maxBytes: number;
+    maxRedirects: number;
+    types: ReadonlySet<string> | null;
+    accept: string;
+    signal: AbortSignal;
+  },
+): Promise<FetchedResource> {
+  let url = checkUrl(raw, opts);
+  for (let hops = 0; ; hops++) {
+    let res: RawResponse;
+    try {
+      res = await request(url, opts, opts.signal);
+    } catch (err) {
+      if (err instanceof WebFetchError) throw err;
+      if (opts.signal.aborted) {
+        const reason: unknown = opts.signal.reason;
+        if (reason instanceof DOMException && reason.name === 'TimeoutError')
+          throw new WebFetchError('the website took too long to answer');
+        throw err;
+      }
+      const code = (err as NodeJS.ErrnoException).code;
+      throw new WebFetchError(
+        code === 'ENOTFOUND' ? 'this website does not exist' : 'the website could not be reached',
+      );
+    }
+    if (!res.location)
+      return {
+        finalUrl: url.toString(),
+        status: res.status,
+        contentType: res.contentType,
+        body: res.body,
+      };
+    if (hops >= opts.maxRedirects) throw new WebFetchError('the page redirects too often');
+    // Every hop is checked like the first address.
+    url = checkUrl(new URL(res.location, url).toString(), opts);
+  }
+}
+
 /** Creates the fetcher the agent's `fetch_page` tool uses. */
 export function createPageFetcher(options: FetcherOptions = {}): PageFetcher {
   const opts = {
@@ -351,25 +410,12 @@ export function createPageFetcher(options: FetcherOptions = {}): PageFetcher {
   return async (raw, outer) => {
     const timeout = AbortSignal.timeout(opts.timeoutMs);
     const signal = outer ? AbortSignal.any([outer, timeout]) : timeout;
-    let url = checkUrl(raw, opts);
-    let res: RawResponse;
-    for (let hops = 0; ; hops++) {
-      try {
-        res = await request(url, opts, signal);
-      } catch (err) {
-        if (err instanceof WebFetchError) throw err;
-        if (timeout.aborted) throw new WebFetchError('the website took too long to answer');
-        if (outer?.aborted) throw err;
-        const code = (err as NodeJS.ErrnoException).code;
-        throw new WebFetchError(
-          code === 'ENOTFOUND' ? 'this website does not exist' : 'the website could not be reached',
-        );
-      }
-      if (!res.location) break;
-      if (hops >= opts.maxRedirects) throw new WebFetchError('the page redirects too often');
-      // Every hop is checked like the first address.
-      url = checkUrl(new URL(res.location, url).toString(), opts);
-    }
+    const res = await fetchResource(raw, {
+      ...opts,
+      types: TEXT_TYPES,
+      accept: 'text/html,application/xhtml+xml,text/plain;q=0.9',
+      signal,
+    });
     const source = decode(res.body, res.contentType);
     const page = res.contentType.toLowerCase().startsWith('text/plain')
       ? { title: '', description: '', text: source.replace(/\r\n?/g, '\n').trim() }
@@ -377,7 +423,7 @@ export function createPageFetcher(options: FetcherOptions = {}): PageFetcher {
     const truncated = page.text.length > opts.maxChars;
     return {
       url: raw,
-      finalUrl: url.toString(),
+      finalUrl: res.finalUrl,
       title: page.title,
       description: page.description,
       text: truncated ? page.text.slice(0, opts.maxChars) : page.text,
@@ -415,17 +461,21 @@ export function sameAddress(a: string, b: string): boolean {
   return ka !== null && ka === key(b);
 }
 
-/** What the `fetch_page` tool may read during one run. */
+/** What the `fetch_page` and `view_page` tools may read during one run. */
 export interface WebAccess {
   read(url: string): Promise<FetchedPage>;
+  /** Null when the server cannot show pages (no Chromium configured). */
+  view: ((url: string) => Promise<ViewedPage>) | null;
 }
 
 /**
  * The rules of one run: only addresses the member wrote in this run's prompt, at most
- * `maxPerRun` reads, and `allowRead` (the per-member hourly budget) before each one.
+ * `maxPerRun` reads or views together, and `allowRead` (the per-member hourly budget)
+ * before each one.
  */
 export function createWebAccess(opts: {
   fetcher: PageFetcher;
+  viewer?: PageViewer | null;
   prompt: string;
   maxPerRun: number;
   allowRead?: () => boolean;
@@ -433,22 +483,32 @@ export function createWebAccess(opts: {
 }): WebAccess {
   const allowed = urlsInPrompt(opts.prompt);
   let reads = 0;
+  const take = (url: string) => {
+    if (!allowed.some((a) => sameAddress(a, url)))
+      throw new WebFetchError(
+        allowed.length === 0
+          ? 'only pages whose address the member wrote in their current message can be read, and this message has none; ask the member to paste the link or the text'
+          : `only these addresses from the member's current message can be read: ${allowed.join(', ')}`,
+      );
+    if (reads >= opts.maxPerRun)
+      throw new WebFetchError(`at most ${opts.maxPerRun} pages can be read per request`);
+    if (opts.allowRead && !opts.allowRead())
+      throw new WebFetchError(
+        'the member has read too many web pages in the last hour; ask them to paste the text or try later',
+      );
+    reads++;
+  };
+  const viewer = opts.viewer;
   return {
     async read(url) {
-      if (!allowed.some((a) => sameAddress(a, url)))
-        throw new WebFetchError(
-          allowed.length === 0
-            ? 'only pages whose address the member wrote in their current message can be read, and this message has none; ask the member to paste the link or the text'
-            : `only these addresses from the member's current message can be read: ${allowed.join(', ')}`,
-        );
-      if (reads >= opts.maxPerRun)
-        throw new WebFetchError(`at most ${opts.maxPerRun} pages can be read per request`);
-      if (opts.allowRead && !opts.allowRead())
-        throw new WebFetchError(
-          'the member has read too many web pages in the last hour; ask them to paste the text or try later',
-        );
-      reads++;
+      take(url);
       return opts.fetcher(url, opts.signal);
     },
+    view: viewer
+      ? async (url) => {
+          take(url);
+          return viewer.view(url, opts.signal);
+        }
+      : null,
   };
 }

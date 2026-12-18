@@ -63,6 +63,14 @@ services:
   app:
     <<: *node-service
     command: ['node', '--enable-source-maps', 'apps/app/dist/index.js']
+    environment:
+      DATABASE_URL: postgres://kotoba:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kotoba
+      PORT: '3000'
+      # The AI's view_page: screenshots of pages a member links. Chromium itself
+      # never connects; the app fetches every request through its web guard.
+      AI_WEB_VIEW_CHROMIUM_PATH: ${AI_WEB_VIEW_CHROMIUM_PATH-/usr/bin/chromium}
+    # Chromium needs more shared memory than Docker's 64 MB default.
+    shm_size: 256m
     volumes:
       - kotoba-data:/data
     depends_on:

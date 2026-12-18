@@ -103,7 +103,12 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
-  /** Web pages the AI may read per member per hour. */
+  /**
+   * Chromium for `view_page` (screenshots of pages a member links, e.g. "style it like
+   * this site"); unset = the AI can read linked pages but not see them.
+   */
+  AI_WEB_VIEW_CHROMIUM_PATH: optionalString,
+  /** Web pages the AI may read or view per member per hour. */
   AI_WEB_FETCHES_PER_HOUR: intWithDefault(30),
   /** All sites together per month; unset = no cap (TOK-6). Changeable in the admin console. */
   AI_GLOBAL_MONTHLY_TOKEN_CAP: optionalInt,

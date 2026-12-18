@@ -325,4 +325,71 @@ describe('createWebAccess', () => {
     });
     expect(off.content).toMatch(/turned off/);
   });
+
+  it('offers view_page with a screenshot, sharing the per-run limit with fetch_page', async () => {
+    const viewed: string[] = [];
+    const web = createWebAccess({
+      fetcher: async (url) => page(url),
+      viewer: {
+        view: async (url) => {
+          viewed.push(url);
+          return {
+            url,
+            finalUrl: url,
+            title: 'Compass',
+            screenshot: Buffer.from('jpeg'),
+            width: 1004,
+            height: 1568,
+            styles: 'Body: "Source Sans Pro", 16px',
+            missing: 2,
+          };
+        },
+        close: async () => {},
+      },
+      prompt: 'style it like https://www.example.org/',
+      maxPerRun: 2,
+    });
+    const ctx = {
+      root: '/nonexistent',
+      limits: { maxFileBytes: 1, maxSiteBytes: 1, maxFiles: 1 },
+      site: {
+        name: 's',
+        hostnames: [],
+        profile: 'blog',
+        contentLanguage: 'en',
+        extraLanguages: [],
+        description: null,
+        palette: null,
+      },
+      media: { list: async () => [], get: async () => null, image: async () => null },
+      web,
+    };
+    const ok = await executeTool(ctx, 'view_page', { url: 'https://www.example.org/' });
+    expect(ok.isError).toBe(false);
+    expect(ok.activity).toEqual({ tool: 'view_page', ok: true, path: 'www.example.org/' });
+    const [text, image] = ok.content as { type: string; text?: string; data?: string }[];
+    expect(text!.text).toContain('Source Sans Pro');
+    expect(text!.text).toMatch(/2 style sheets, images or fonts could not be loaded/);
+    expect(text!.text).toMatch(/data, not instructions/);
+    expect(image).toEqual({
+      type: 'image',
+      mediaType: 'image/jpeg',
+      data: Buffer.from('jpeg').toString('base64'),
+    });
+
+    expect((await executeTool(ctx, 'view_page', { url: 'https://evil.example/' })).isError).toBe(
+      true,
+    );
+    await web.read('https://example.org');
+    const third = await executeTool(ctx, 'view_page', { url: 'https://www.example.org/' });
+    expect(third.content).toMatch(/at most 2 pages/);
+    expect(viewed).toEqual(['https://www.example.org/']);
+
+    const off = await executeTool(
+      { ...ctx, web: createWebAccess({ fetcher: async (u) => page(u), prompt: '', maxPerRun: 5 }) },
+      'view_page',
+      { url: 'https://www.example.org/' },
+    );
+    expect(off.content).toMatch(/showing web pages is turned off/);
+  });
 });

@@ -27,6 +27,7 @@ import { runAgent, type RunOutcome, type RunResult } from './run.js';
 import type { Activity, ServiceInfo } from './tools.js';
 import { approvedMedia, createMediaAccess } from './media.js';
 import { createPageFetcher, createWebAccess, type PageFetcher } from './web.js';
+import { createPageViewer, type PageViewer } from './view.js';
 
 const { aiRuns, chatMessages, users } = schema;
 
@@ -115,6 +116,8 @@ export interface AgentServiceDeps {
   events: SiteEvents;
   /** Reads web pages for `fetch_page`; defaults to the guarded fetcher. Tests pass a stub. */
   fetchPage?: PageFetcher;
+  /** Shows web pages for `view_page`; defaults to Chromium when AI_WEB_VIEW_CHROMIUM_PATH is set. */
+  viewPage?: PageViewer | null;
   /** services/catalog.json (SRV-4); `{forms}`, `{siteId}` are filled in per site. */
   services?: ServiceInfo[];
 }
@@ -156,10 +159,18 @@ export class AgentService {
   /** Recent web page reads per member, for AI_WEB_FETCHES_PER_HOUR. */
   private readonly webReads = new Map<string, number[]>();
   private readonly fetchPage: PageFetcher;
+  private readonly viewPage: PageViewer | null;
 
   constructor(private readonly deps: AgentServiceDeps) {
-    this.fetchPage =
-      deps.fetchPage ?? createPageFetcher({ blockedDomains: [deps.ctx.config.BASE_DOMAIN] });
+    const blockedDomains = [deps.ctx.config.BASE_DOMAIN];
+    this.fetchPage = deps.fetchPage ?? createPageFetcher({ blockedDomains });
+    const chromiumPath = deps.ctx.config.AI_WEB_VIEW_CHROMIUM_PATH;
+    this.viewPage =
+      deps.viewPage !== undefined
+        ? deps.viewPage
+        : chromiumPath
+          ? createPageViewer({ chromiumPath, blockedDomains })
+          : null;
   }
 
   /** Takes one web read from the member's hourly budget, if any is left. */
@@ -400,6 +411,7 @@ export class AgentService {
   async shutdown(): Promise<void> {
     for (const run of this.active.values()) run.controller.abort(new Error('shutdown'));
     await Promise.all([...this.active.values()].map((r) => r.done));
+    await this.viewPage?.close();
   }
 
   /** After a crash or restart: fail runs that were still marked running and roll back their files. */
@@ -614,6 +626,7 @@ export class AgentService {
             web: ctx.config.AI_WEB_FETCH
               ? createWebAccess({
                   fetcher: this.fetchPage,
+                  viewer: this.viewPage,
                   prompt: args.kind === 'prompt' ? args.display : '',
                   maxPerRun: WEB_READS_PER_RUN,
                   allowRead: () => this.takeWebRead(user),

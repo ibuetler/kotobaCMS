@@ -11,5 +11,6 @@ export * from './factory.js';
 export * from './moderation.js';
 export * from './media.js';
 export * from './web.js';
+export * from './view.js';
 export * from './languages.js';
 export * from './translate/index.js';
