@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# End-to-end browser smoke test (e2e/smoke.mjs) against the running local dev stack:
+#   docker compose --profile dev up -d
+# Runs inside the stack's own app image (Chromium, playwright-core), on the Traefik
+# network and the stack's internal network (Postgres, Mailpit). Everything it needs is
+# read from the running containers, so no .env is required in this checkout.
+#
+# Environment (all optional):
+#   KOTOBA_COMPOSE_PROJECT  compose project name           (default kotobacms)
+#   TRAEFIK_CONTAINER       name of the host's Traefik     (default traefik)
+#   E2E_OUT                 host folder for the backup download and failure
+#                           screenshots                    (default a temporary folder)
+#
+# Leaves its test users and sites in the local database (names start with e2e).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT="${KOTOBA_COMPOSE_PROJECT:-kotobacms}"
+TRAEFIK="${TRAEFIK_CONTAINER:-traefik}"
+
+container() {
+  docker ps -q \
+    --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.service=$1" | head -n1
+}
+APP=$(container app)
+MAILPIT=$(container mailpit)
+if [ -z "$APP" ] || [ -z "$MAILPIT" ]; then
+  echo "scripts/e2e: start the local stack first: docker compose --profile dev up -d" >&2
+  exit 1
+fi
+
+app_env() {
+  docker inspect "$APP" -f '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s/^$1=//p"
+}
+BASE_DOMAIN=$(app_env BASE_DOMAIN)
+DATABASE_URL=$(app_env DATABASE_URL)
+NETWORK=$(app_env TRAEFIK_NETWORK)
+NETWORK=${NETWORK:-transit}
+IMAGE=$(docker inspect "$APP" -f '{{.Config.Image}}')
+INTERNAL="${PROJECT}_internal"
+TRAEFIK_IP=$(docker inspect "$TRAEFIK" \
+  -f "{{with index .NetworkSettings.Networks \"$NETWORK\"}}{{.IPAddress}}{{end}}")
+if [ -z "$TRAEFIK_IP" ]; then
+  echo "scripts/e2e: no container '$TRAEFIK' on network '$NETWORK' (set TRAEFIK_CONTAINER)" >&2
+  exit 1
+fi
+
+OUT="${E2E_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/kotoba-e2e.XXXXXX")}"
+mkdir -p "$OUT"
+chmod 0777 "$OUT" # the image runs as user node
+
+NAME="kotoba-e2e-$$"
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+# Created on the Traefik network, then joined to the internal one before it starts.
+# DATABASE_URL is passed by name only, so the password stays out of the process list.
+export DATABASE_URL
+docker create --name "$NAME" \
+  --network "$NETWORK" \
+  --shm-size 256m \
+  -v "$ROOT/e2e":/e2e:ro \
+  -v "$OUT":/out \
+  -e BASE_DOMAIN="$BASE_DOMAIN" \
+  -e TRAEFIK_IP="$TRAEFIK_IP" \
+  -e DATABASE_URL \
+  -e MAILPIT_URL=http://mailpit:8025 \
+  -e E2E_OUT=/out \
+  "$IMAGE" node /e2e/smoke.mjs >/dev/null
+docker network connect "$INTERNAL" "$NAME"
+
+echo "scripts/e2e: image $IMAGE, output in $OUT"
+docker start -a "$NAME"

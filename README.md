@@ -71,5 +71,29 @@ docker run -d --name kotoba-test-pg --network kotoba-test -e POSTGRES_PASSWORD=t
 KOTOBA_PNPM_DOCKER_ARGS="--network kotoba-test -e TEST_DATABASE_URL=postgres://postgres:test@kotoba-test-pg:5432/kotoba_test" scripts/pnpm test
 ```
 
+### Browser smoke test
+
+`scripts/e2e` runs an end-to-end check ([e2e/smoke.mjs](e2e/smoke.mjs)) in headless Chromium
+against the **local** dev stack. Rebuild and start the stack first, so it tests your current code:
+
+```bash
+docker compose --profile dev build -q && docker compose --profile dev up -d
+scripts/e2e
+```
+
+It registers two users (email confirmed through Mailpit), makes one superadmin with TOTP, creates
+a site, checks the editor tabs and draft preview, publishes and approves it, activates the
+hostname in the database (local sites get no real DNS) so the live site answers, waits for the
+showcase thumbnail, makes and downloads a backup, imports it as a new site, and checks the landing
+page header. Any page error, console error or 5xx response fails the run. It takes about 20
+seconds and leaves its `e2e…` users and sites in the local database.
+
+It needs no `.env` in the checkout: it reads the base domain and database URL from the running
+`app` container, and Chromium maps every host under `BASE_DOMAIN` to the local Traefik, so it never
+reaches production. Options: `KOTOBA_COMPOSE_PROJECT` (default `kotobacms`), `TRAEFIK_CONTAINER`
+(default `traefik`), `E2E_OUT` (folder for the backup download and failure screenshots). The API's
+hourly rate limits (registrations, new sites) may answer 429 after several runs within an hour;
+they are kept in memory, so `docker compose restart app` resets them.
+
 After changing `packages/core/src/db/schema.ts`, generate a migration with `scripts/pnpm db:generate`
 and commit the files under `packages/core/drizzle/`.

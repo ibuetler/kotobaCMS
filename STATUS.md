@@ -55,7 +55,7 @@ site" links, and the kotobaCMS │ kotobaSites header.
 
 - Production: server `jupiter`, checkout `/opt/git/kotobaCMS`, behind the host's Traefik.
   Hosts: `kotobacms.hacking-lab.com` (landing), `app.`, `preview.`, `forms.`, one per site.
-- Flow: change → lint, typecheck, tests, browser check on the local stack → commit and push
+- Flow: change → lint, typecheck, tests, `scripts/e2e` on the local stack → commit and push
   to `main` (only when asked) → the owner pulls and rebuilds on jupiter:
 
   ```bash
@@ -71,3 +71,5 @@ site" links, and the kotobaCMS │ kotobaSites header.
     `scripts/pnpm --filter @kotoba/core exec drizzle-kit generate --name <name>`
 - Local stack: `docker compose --profile dev build -q && docker compose --profile dev up -d`
   (Mailpit for mail; local sites never get real DNS or certificates).
+- Browser check: `scripts/e2e` runs the smoke test in `e2e/smoke.mjs` against the local stack
+  (see README, "Browser smoke test"); run it before pushing UI or publishing changes.
