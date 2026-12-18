@@ -21,7 +21,7 @@ To run it on a public server, follow [deploy/README.md](deploy/README.md).
 | `apps/worker`      | Background jobs (pg-boss)                                         |
 | `packages/core`    | Config, database schema and migrations, auth helpers, bootstrap   |
 | `packages/shared`  | Host classification, i18n strings                                 |
-| `scripts/pnpm`     | Runs pnpm inside a Node 22 container (no Node needed on the host) |
+| `scripts/pnpm`     | Runs pnpm inside a Node 24 container (no Node needed on the host) |
 
 ## Run it behind Traefik
 

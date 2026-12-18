@@ -2,7 +2,7 @@
 # One image for all Node services (app, site-server, worker, migrate);
 # docker-compose.yml picks the entrypoint per service.
 
-FROM node:22-bookworm-slim AS base
+FROM node:24-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /work
@@ -27,7 +27,7 @@ FROM manifests AS prod-deps
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:24-bookworm-slim AS runtime
 ENV NODE_ENV=production
 # git versions every site workspace (history, undo, publish snapshots);
 # Chromium renders publish thumbnails in the worker (LAND-6).

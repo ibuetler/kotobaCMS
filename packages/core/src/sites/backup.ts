@@ -335,7 +335,7 @@ async function unpack(archive: string, dir: string, maxBytes: number, maxEntries
           throw new ImportFailure('too_large');
         }
         hash.update(chunk);
-        if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+        if (!out.write(chunk)) await new Promise<void>((r) => out.once('drain', () => r()));
       }
       await new Promise<void>((resolve, reject) =>
         out.end((err?: Error | null) => (err ? reject(err) : resolve())),
